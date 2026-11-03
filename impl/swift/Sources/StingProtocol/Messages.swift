@@ -14,11 +14,11 @@ public enum NodeContent: Codable, Equatable, Sendable {
     case project(path:String)
     case directory(path:String)
     case folder
-    case machine(host: String)
+    case machine(host: MachineAddress)
     case process(command: String)
     case agent(provider: String)
     case conversation
-    case message(role: String, body: String)
+    case message(role:MessageRole, body: String)
     case artifact(path: String)
     case textFile(path:String,body:String)
     case note(body: String)
@@ -40,7 +40,7 @@ public enum NodeContent: Codable, Equatable, Sendable {
     }
     public var text: String {
         switch self {
-        case .machine(let host): host
+        case .machine(let host): host.rawValue
         case .process(let command): command
         case .agent(let provider): provider
         case .message(_, let body), .note(let body),.textFile(_,let body): body
@@ -50,7 +50,7 @@ public enum NodeContent: Codable, Equatable, Sendable {
     }
 
     public var isLocalMachine: Bool {
-        if case .machine(let host) = self { return host == "localhost" }
+        if case .machine(let host) = self { return host.isLocal }
         return false
     }
 }
@@ -248,11 +248,11 @@ public struct WireReply: Codable, Sendable {
     public var id: String
     public var snapshot: WorkspaceSnapshot?
     public var error: String?
-    public var errorCode:String?
+    public var errorCode:WireErrorCode?
     public var resourceID:String?
     public var document:EditableDocument?
     public var binary:BinaryDocument?
-    public init(id: String, snapshot: WorkspaceSnapshot? = nil, error: String? = nil,errorCode:String?=nil,resourceID:String?=nil,document:EditableDocument?=nil,binary:BinaryDocument?=nil) {
+    public init(id: String, snapshot: WorkspaceSnapshot? = nil, error: String? = nil,errorCode:WireErrorCode?=nil,resourceID:String?=nil,document:EditableDocument?=nil,binary:BinaryDocument?=nil) {
         self.id = id; self.snapshot = snapshot; self.error = error; self.errorCode=errorCode; self.resourceID=resourceID; self.document=document; self.binary=binary
     }
 }
@@ -264,7 +264,7 @@ public enum RuntimeOperation:Codable,Sendable {
     case saveBinary(document:BinaryDocument,data:Data)
     case openDocument(id:String)
     case saveDocument(document:EditableDocument,text:String)
-    case configureProxy(id:String,baseURL:String,model:String,style:String,key:String)
+    case configureProxy(id:String,baseURL:String,model:String,style:ProviderFormat,key:String)
     case connectChatGPT(session:ChatGPTSession)
     case answerHostRequest(id:String,approved:Bool)
 }
@@ -285,7 +285,7 @@ public protocol WorkspaceClient: Sendable {
     func snapshots() async -> AsyncStream<WorkspaceSnapshot>
     func shutdown() async
     func lastError() async -> String?
-    func configureProxy(id: String, baseURL: String, model: String, style: String, key: String) async throws
+    func configureProxy(id: String, baseURL: String, model: String, style: ProviderFormat, key: String) async throws
     func discover(_ id:String) async throws
     func grantFileAccess(_ bookmark:Data) async throws
     func openBinary(_ id:String) async throws -> BinaryDocument

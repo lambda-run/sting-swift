@@ -4,6 +4,7 @@ Updated 2026-11-03. Checked means implemented with evidence below; pending visua
 
 ## Current follow-through
 
+- [x] App-wide typed-identity pass: message roles, command IDs, UI hits/icons, provider formats/events/fields, connection choices, settings, machine addresses and notification keys. Existing wire values preserved; removed dead string-mode submission. Verification recorded in REVIEW.md.
 - [x] Reviewed architecture; canonical built-in action names/titles, notification actions and resize commands now live in the protocol module. Rewrote the architecture map and recorded remaining string-dispatch/coordinator debt in REVIEW.md. One developer runner replaces five repeated compilation wrappers; scripts grouped by purpose.
 
 - [x] Fixed the sampled command-output redraw bottleneck: clip notebook cells before drawing, prepare line offsets once and reuse unchanged output across revisions. 100k-line cached CPU layout p95 0.092 ms; live end-to-end reprofile after relaunch remains pending.
@@ -12,7 +13,7 @@ Updated 2026-11-03. Checked means implemented with evidence below; pending visua
 - [x] Split-path divider dragging and remappable Cmd+Ctrl+arrows; geometry stays bounded and changes the nearest matching divider. macOS menu arrow equivalents fixed. Nested geometry tests pass; physical drag check pending.
 - [x] h/Left collapses an open branch then moves to its parent; l/Right expands then enters its first visible child. Shared pure navigation rules are tested at nested levels.
 - [x] Cleaned/staged the publishable source tree in local Git. Private source material, rejected design explorations, model weights, build output and generated icon intermediates are ignored; staged credential-pattern scan is clear.
-- [ ] Push to NEW private `lambda-run/sting-swift` (separate from collaborative `Sting`). GitHub connector can access the org but has no repository-creation operation; awaiting empty private repository creation.
+- [x] Published source and assets to the new private `lambda-run/sting-swift`, separate from the collaboration repository.
 - [x] Voice shortcut feedback now paints immediately, before microphone startup. Modifier events supplement the polling fallback; the timer runs during mouse tracking. Capture debounce reduced from 180 to 60 ms; timing-only debug logs distinguish microphone-ready/first-buffer delay. Signed build compiles; physical hold latency and actual microphone input still need a live check.
 - [x] Shared notebook identity for renderer/runtime: fix AI-first chats switching roots when Bash starts, reuse the same backend when reopening older AI cells, and supply command context from the daemon. Real-shell/fixture-AI regression also checks nested chats keep separate environments. Typed Markdown/command/action cells remain the view projection; no dependencies added.
 - [x] Give AI the missing `resource_remove` action: bounded exact-ID bulk removal, one undo, atomic validation, readable receipt and counted Ask-policy dialog. Rejects files, machines, workspace roots, running work and the active agent branch. Fixture tool-loop checks automatic execution and declined approval; live account retry pending.

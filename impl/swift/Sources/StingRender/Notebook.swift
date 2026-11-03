@@ -62,7 +62,7 @@ public struct Notebook:Sendable {
             switch cell {
             case .markdown(let node,let text):
                 if case .message(let role,_)=node.content {
-                    list.text(role.capitalized,rect.x+18,y+7,rect.width-36,size:10,ink:.muted)
+                    list.text(role.title,rect.x+18,y+7,rect.width-36,size:10,ink:.muted)
                     let body=Rect(rect.x,y+22,rect.width,height-22),clipped=body.clipped(to:rect)
                     MarkdownRenderer().draw(markdown:text,in:clipped,scroll:clipped.y-body.y,into:&list)
                 } else { MarkdownRenderer().draw(markdown:text,in:visible,scroll:visible.y-y,into:&list) }

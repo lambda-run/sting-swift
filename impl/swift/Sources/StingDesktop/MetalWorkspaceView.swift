@@ -190,7 +190,7 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
     }
     override func mouseMoved(with event:NSEvent) {
         let point=convert(event.locationInWindow,from:nil)
-        let hovered=renderer.frame.hit(x:point.x,y:point.y)?.action=="inscription"
+        let hovered=renderer.frame.hit(x:point.x,y:point.y)?.action == .inscription
         if canvas.inscriptionHovered != hovered { canvas.inscriptionHovered=hovered; needsDisplay=true }
     }
     override func mouseExited(with event:NSEvent) {
@@ -206,14 +206,14 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
         }
         selectingText=false
         let hit=renderer.frame.hit(x:point.x,y:point.y)
-        if hit?.action=="focusPane" {
+        if hit?.action == .focusPane {
             canvas.activePane=hit!.value
             selectingText=textSelection.begin(at:point,in:renderer.frame,clicks:event.clickCount,extend:event.modifierFlags.contains(.shift))
             if selectingText { needsDisplay=true; return }
         }
         textSelection.clear()
         guard let hit else { return }
-        if hit.action=="select" {
+        if hit.action == .select {
             if let tree=canvas.panes.leaves.first(where:{$0.content == .tree}) { canvas.activePane=tree.id }
             if event.clickCount==1 { resourceDrag=(hit.value,point) }
             let gesture:TreeSelection.Gesture=event.modifierFlags.contains(.shift) ? .extend:(event.modifierFlags.contains(.command) ? .toggle:.replace)
@@ -223,7 +223,7 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
             if event.clickCount==2 { insertOrChat() }
             synchronize(); needsDisplay=true; return
         }
-        if hit.action=="window.drag" {
+        if hit.action == .windowDrag {
             if event.clickCount==2 { window?.zoom(nil) } else { window?.performDrag(with:event) }
             return
         }
@@ -232,38 +232,38 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
     private func performHit(_ hit:HitRegion,clickCount:Int=1) {
         window?.makeFirstResponder(self)
         switch hit.action {
-        case "window.close":window?.performClose(nil)
-        case "window.minimize":window?.miniaturize(nil)
-        case "window.zoom":window?.zoom(nil)
-        case "hex.select":
+        case .windowClose:window?.performClose(nil)
+        case .windowMinimize:window?.miniaturize(nil)
+        case .windowZoom:window?.zoom(nil)
+        case .hexSelect:
             if let offset=Int(hit.value),let hexEditor { hexEditor.selection=offset; canvas.hexSelections[hexEditor.document.resourceID]=offset }
-        case "action.raw", "action.resource":
+        case .actionRaw, .actionResource:
             guard store.snapshot.node(hit.value) != nil else { return }
             store.selectedID=hit.value
             let pane=ensureResourcePane(excludingSession:true); canvas.activePane=pane
-            canvas.panes=canvas.panes.displaying(pane,as:hit.action=="action.raw" ? .text:.automatic)
-        case "settings":store.perform("settings")
-        case "palette":store.perform("palette")
-        case "notifications":store.perform("notifications")
-        case "attention": store.showAttention()
-        case "sort":
+            canvas.panes=canvas.panes.displaying(pane,as:hit.action == .actionRaw ? .text:.automatic)
+        case .settings:store.perform(.settings)
+        case .palette:store.perform(.palette)
+        case .notifications:store.perform(.notifications)
+        case .attention: store.showAttention()
+        case .sort:
             if let column=MetricColumn(rawValue:hit.value) {
                 canvas.sortDescending=canvas.sortColumn==column ? !canvas.sortDescending:true
                 canvas.sortColumn=column
             }
-        case "select":
+        case .select:
             if let tree=canvas.panes.leaves.first(where:{$0.content == .tree}) { canvas.activePane=tree.id }
             store.selectedID=hit.value
             if clickCount==2 { insertOrChat() }
-        case "expand": toggle(hit.value)
-        case "focusPane":
+        case .expand: toggle(hit.value)
+        case .focusPane:
             canvas.activePane=hit.value
             if let pane=canvas.panes.leaves.first(where:{$0.id==hit.value}),pane.content == .resource { store.selectedID=pane.resourceID }
-        case "closePane": closePane(hit.value)
-        case "composer": showComposer()
-        case "split", "splitDown": paneAction(hit.action)
-        case "new": store.perform("conversation")
-        case "nav":
+        case .closePane: closePane(hit.value)
+        case .composer: showComposer()
+        case .split, .splitDown: paneAction(hit.action == .splitDown ? .splitDown:.split)
+        case .`new`: store.perform(.conversation)
+        case .nav:
             if let view=QuickView(rawValue:hit.value) { canvas.quickView=view; canvas.collapsed=[]; canvas.treeScroll=0 }
         default: break
         }
@@ -341,7 +341,7 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
     private func updateDrop(_ sender:any NSDraggingInfo)->NSDragOperation {
         let point=convert(sender.draggingLocation,from:nil)
         let payload=ContextDrop.payload(sender.draggingPasteboard)
-        guard let hit=renderer.frame.hits.last(where:{ $0.action=="select" && $0.rect.contains(point.x,point.y) }),
+        guard let hit=renderer.frame.hits.last(where:{ $0.action == .select && $0.rect.contains(point.x,point.y) }),
               let target=store.snapshot.node(hit.value),payload.count>0 else { clearDrop(); return [] }
         let operation:NSDragOperation
         if !payload.ids.isEmpty {
@@ -432,27 +432,27 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
         let resolution=normalKeys.consume(parts.joined(separator:"+"),registry:store.commandRegistry)
         canvas.pendingKeys=normalKeys.pending
         let commandID=resolution?.id
-        recordDebug("Key "+parts.joined(separator:"+")+" → "+(commandID ?? (normalKeys.pending.isEmpty ? "unbound":"pending")))
+        recordDebug("Key "+parts.joined(separator:"+")+" → "+(commandID?.rawValue ?? (normalKeys.pending.isEmpty ? "unbound":"pending")))
         switch commandID {
-        case "focus": insertOrChat()
-        case "askAI": showComposer(askAI:true)
-        case "visualRows":
+        case .focus: insertOrChat()
+        case .askAI: showComposer(askAI:true)
+        case .visualRows:
             if store.selectedID==nil,let first=treeProjection().rows.first { store.selectedID=first.0.id }
             store.toggleVisualRows()
-        case "next", "nextArrow": moveSelection(resolution?.count ?? 1)
-        case "previous", "previousArrow": moveSelection(-(resolution?.count ?? 1))
-        case "extendNext", "extendDown": moveSelection(resolution?.count ?? 1,extend:true)
-        case "extendPrevious", "extendUp": moveSelection(-(resolution?.count ?? 1),extend:true)
-        case "firstRow": jumpToRow(0)
-        case "lastRow": jumpToRow(resolution?.explicitCount == true ? (resolution!.count-1):Int.max)
-        case "goRow": rowJump.begin(); canvas.pendingKeys=rowJump.label
-        case "search":
+        case .next, .nextArrow: moveSelection(resolution?.count ?? 1)
+        case .previous, .previousArrow: moveSelection(-(resolution?.count ?? 1))
+        case .extendNext, .extendDown: moveSelection(resolution?.count ?? 1,extend:true)
+        case .extendPrevious, .extendUp: moveSelection(-(resolution?.count ?? 1),extend:true)
+        case .firstRow: jumpToRow(0)
+        case .lastRow: jumpToRow(resolution?.explicitCount == true ? (resolution!.count-1):Int.max)
+        case .goRow: rowJump.begin(); canvas.pendingKeys=rowJump.label
+        case .search:
             store.prompt(title:"Find resource",initial:search) { [weak self] value in
                 self?.search=value; self?.canvas.query=value; self?.canvas.treeScroll=0; self?.needsDisplay=true
             }
-        case "collapse", "collapseArrow": navigateBranch(forward:false)
-        case "expand", "expandArrow": navigateBranch(forward:true)
-        case "nextPane":
+        case .collapse, .collapseArrow: navigateBranch(forward:false)
+        case .expand, .expandArrow: navigateBranch(forward:true)
+        case .nextPane:
             let panes=canvas.panes.leaves
             guard !panes.isEmpty else { return }
             let next=((panes.firstIndex { $0.id==canvas.activePane } ?? 0)+1)%panes.count
@@ -504,23 +504,23 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
     private func paneDividers()->[PaneDivider] {
         canvas.panes.dividers(in:layoutEngine.workspaceRect(width:bounds.width,height:bounds.height,sidebar:canvas.sidebar))
     }
-    private func paneAction(_ action: String) {
+    private func paneAction(_ action: CommandID) {
         defer { needsDisplay=true }
-        if let resize=PaneResizeCommand(rawValue:action) {
+        if let resize=PaneResizeCommand(rawValue:action.rawValue) {
             let rect=layoutEngine.workspaceRect(width:bounds.width,height:bounds.height,sidebar:canvas.sidebar)
             canvas.panes=canvas.panes.resizing(paneID:canvas.activePane,axis:resize.horizontal ? .horizontal:.vertical,by:resize.points,in:rect)
             return
         }
-        if action=="closePane" { closePane(canvas.activePane); return }
+        if action == .closePane { closePane(canvas.activePane); return }
         guard canvas.panes.leaves.count<8 else { return }
-        if action=="tree" {
+        if action == .tree {
             let pane=Pane(resourceID:nil,content:.tree)
             canvas.panes=canvas.panes.leaves.isEmpty ? .leaf(pane):.split(.horizontal,0.6,canvas.panes,.leaf(pane))
             canvas.activePane=pane.id; return
         }
         let kind=canvas.panes.leaves.first(where:{$0.id==canvas.activePane})?.content ?? .resource
         let pane=Pane(resourceID:kind == .resource ? store.selectedID:nil,content:kind)
-        canvas.panes=canvas.panes.splitting(canvas.activePane,axis:action=="splitDown" ? .vertical:.horizontal,new:pane)
+        canvas.panes=canvas.panes.splitting(canvas.activePane,axis:action == .splitDown ? .vertical:.horizontal,new:pane)
         canvas.activePane=pane.id
     }
     private func closePane(_ id: String) {

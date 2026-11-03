@@ -9,15 +9,15 @@ struct CommandTests {
         #expect(input.consume("1",registry:registry)==nil)
         #expect(input.consume("0",registry:registry)==nil)
         let next=input.consume("j",registry:registry)
-        #expect(next?.id=="next" && next?.count==10)
+        #expect(next?.id == .next && next?.count==10)
         #expect(input.consume("g",registry:registry)==nil)
-        #expect(input.consume("g",registry:registry)?.id=="firstRow")
+        #expect(input.consume("g",registry:registry)?.id == .firstRow)
         #expect(input.consume("g",registry:registry)==nil)
-        #expect(input.consume("t",registry:registry)?.id=="goRow")
+        #expect(input.consume("t",registry:registry)?.id == .goRow)
     }
     @Test func rowJumpCancelsAndPassesNavigationBackWithoutTrappingKeys() throws {
-        #expect(CommandFocusPolicy.allows("debug.copy",in:.textInput))
-        #expect(CommandFocusPolicy.allows("debug.copy",in:.dialog))
+        #expect(CommandFocusPolicy.allows(.debugCopy,in:.textInput))
+        #expect(CommandFocusPolicy.allows(.debugCopy,in:.dialog))
         var prompt=RowJumpInput(),normal=NormalKeyState()
         let registry=try CommandRegistry(definitions:CommandRegistry.catalog)
         prompt.begin(); #expect(prompt.consume("1") == .editing)
@@ -25,15 +25,15 @@ struct CommandTests {
         prompt.begin(); #expect(prompt.consume("escape") == .cancelled && !prompt.isActive)
         prompt.begin(); #expect(prompt.consume("g") == .pass && !prompt.isActive)
         #expect(normal.consume("g",registry:registry)==nil)
-        #expect(normal.consume("g",registry:registry)?.id=="firstRow")
-        #expect(registry.resolve("shift+v",scope:.normal)=="visualRows")
+        #expect(normal.consume("g",registry:registry)?.id == .firstRow)
+        #expect(registry.resolve("shift+v",scope:.normal) == .visualRows)
     }
     @Test func keymapRemapsStableCommandWithoutChangingDefinition() throws {
         let base=try CommandRegistry(definitions:CommandRegistry.catalog)
         let remapped=try base.applying(KeymapDocument(bindings:["focus":"s","split":"cmd+alt+v"]))
-        #expect(remapped.resolve("s",scope:.normal)=="focus")
+        #expect(remapped.resolve("s",scope:.normal) == .focus)
         #expect(remapped.resolve("i",scope:.normal)==nil)
-        #expect(remapped.resolve("cmd+alt+v",scope:.normal)=="split")
+        #expect(remapped.resolve("cmd+alt+v",scope:.normal) == .split)
         #expect(remapped.definitions.count==base.definitions.count)
     }
     @Test func invalidAndConflictingBindingsAreRejected() throws {

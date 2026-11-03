@@ -15,10 +15,10 @@ final class TextPromptWindow:SurfaceWindowController,NSTextFieldDelegate {
     override func showWindow(_ sender:Any?) { super.showWindow(sender); window?.makeFirstResponder(field); field.selectText(nil) }
     override func render(_ list:inout DisplayList,width:Double,height:Double) {
         list.fill(Rect(22,64,width-44,36),.raised); field.frame=NSRect(x:32,y:73,width:width-64,height:23)
-        button(&list,Rect(width-226,height-55,94,34),"Cancel","cancel")
-        button(&list,Rect(width-120,height-55,98,34),"Apply","apply",primary:true)
+        button(&list,Rect(width-226,height-55,94,34),"Cancel",.cancel)
+        button(&list,Rect(width-120,height-55,98,34),"Apply",.apply,primary:true)
     }
-    override func handle(_ hit:HitRegion) { if hit.action=="apply" { finish() } else if hit.action=="cancel" { close() } }
+    override func handle(_ hit:HitRegion) { if hit.action == .apply { finish() } else if hit.action == .cancel { close() } }
     func control(_ control:NSControl,textView:NSTextView,doCommandBy command:Selector)->Bool {
         if command == #selector(NSResponder.insertNewline(_:)) { finish(); return true }
         if command == #selector(NSResponder.cancelOperation(_:)) { close(); return true }
@@ -70,7 +70,7 @@ final class NoticeWindow:SurfaceWindowController {
             if !shortcut.isEmpty {
                 list.commands.append(.centerText(Rect(rect.x+rect.width-26,rect.y,20,rect.height),shortcut,10,destructive ? ink:.muted,true))
             }
-            list.hits.append(HitRegion(rect,"choice",String(i)))
+            list.hits.append(HitRegion(rect,.choice,String(i)))
         }
     }
     private func wrappedReview(width:Double)->String {
@@ -84,5 +84,5 @@ final class NoticeWindow:SurfaceWindowController {
     }
     override func scroll(_ delta:Double) { scrollOffset=max(0,scrollOffset+delta); invalidate() }
     private func choose(_ index:Int) { guard choices.indices.contains(index) else { return }; selected(index); close() }
-    override func handle(_ hit:HitRegion) { if hit.action=="choice",let index=Int(hit.value) { choose(index) } }
+    override func handle(_ hit:HitRegion) { if hit.action == .choice,let index=Int(hit.value) { choose(index) } }
 }

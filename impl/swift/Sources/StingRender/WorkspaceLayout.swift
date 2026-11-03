@@ -40,7 +40,7 @@ public struct CanvasState: Sendable {
     public var panes: PaneTree = .split(.horizontal,0.82,.split(.vertical,0.55,.leaf(Pane(id:"tree",resourceID:nil,content:.tree)),.leaf(Pane(id:"main",resourceID:nil))),.leaf(Pane(id:"inspector",resourceID:nil,content:.inspector)))
     public var hiddenInspectors:[PaneAttachment]=[]
     public var normalMode = true
-    public var shortcuts:[String:String]=[:]
+    public var shortcuts:[CommandID:String]=[:]
     public var editing:[String:String]=[:]
     public var binary:[String:BinaryDocument]=[:]
     public var hexEditing:[String:String]=[:]
@@ -132,24 +132,24 @@ public struct WorkspaceLayout: Sendable {
             list.fill(Rect(0,WorkspaceChrome.height,left,height-WorkspaceChrome.height),.panel)
             if let normal=state.avatarNormalPath {
                 AvatarRenderer.draw(state:state.avatarState,normal:normal,attention:state.avatarAttentionPath ?? normal,in:Rect(20,WorkspaceChrome.height+17,32,32),time:state.animationTime,reducedMotion:state.reduceMotion,attentionInk:state.attentionInk,into:&list)
-                list.hits.append(HitRegion(Rect(14,WorkspaceChrome.height+11,40,40),"attention"))
+                list.hits.append(HitRegion(Rect(14,WorkspaceChrome.height+11,40,40),.attention))
             }
             let brand=state.unreadCount>0 ? "STING (\(state.unreadCount))":"STING"
             list.commands.append(.wordmark(Rect(60,WorkspaceChrome.height+19,left-68,38),brand,state.avatarState == .attention ? state.attentionInk:.text))
-            list.hits.append(HitRegion(Rect(14,WorkspaceChrome.height+11,left-28,40),"attention"))
-            let nav=[("All resources","all","workspace"),("This Mac","local","machine"),("Running","running","process"),("Conversations","chats","conversation"),("Artifacts","files","artifact")]
+            list.hits.append(HitRegion(Rect(14,WorkspaceChrome.height+11,left-28,40),.attention))
+            let nav:[(String,QuickView,IconName)]=[("All resources",.all,.workspace),("This Mac",.local,.machine),("Running",.running,.process),("Conversations",.chats,.conversation),("Artifacts",.files,.artifact)]
             for (i,item) in nav.enumerated() {
                 let rect=Rect(12,WorkspaceChrome.height+74+Double(i)*38,left-24,32)
-                if state.quickView.rawValue==item.1 { list.commands.append(.rounded(rect,8,.selected)) }
-                let ink:Ink=state.quickView.rawValue==item.1 ? .text:.muted
+                if state.quickView==item.1 { list.commands.append(.rounded(rect,8,.selected)) }
+                let ink:Ink=state.quickView==item.1 ? .text:.muted
                 list.commands.append(.icon(Rect(24,rect.y+8,16,16),item.2,ink))
                 list.text(item.0,50,rect.y+7,left-66,size:12,ink:ink)
-                list.hits.append(HitRegion(rect,"nav",item.1))
+                list.hits.append(HitRegion(rect,.nav,item.1.rawValue))
             }
             if height>440 {
-                list.commands.append(.icon(Rect(24,height-65,16,16),"settings",.muted))
+                list.commands.append(.icon(Rect(24,height-65,16,16),.settings,.muted))
                 list.text("Settings",50,height-65,left-66,size:11,ink:.muted)
-                list.hits.append(HitRegion(Rect(12,height-76,left-24,36),"settings"))
+                list.hits.append(HitRegion(Rect(12,height-76,left-24,36),.settings))
             }
         }
         let registry=RendererRegistry()
@@ -161,10 +161,10 @@ public struct WorkspaceLayout: Sendable {
             list.commands.append(.clipRounded(surface,12))
             var border=Ink.line; border.a=state.glass ? 0.26:0.30
             list.commands.append(.roundedStroke(surface.inset(0.5),WorkspaceStyle.paneRadius,0.75,border))
-            list.hits.append(HitRegion(frame,"focusPane",pane.id))
+            list.hits.append(HitRegion(frame,.focusPane,pane.id))
             if pane.content != .resource {
-                list.commands.append(.icon(Rect(surface.x+surface.width-27,surface.y+11,12,12),"close",.muted))
-                list.hits.append(HitRegion(Rect(surface.x+surface.width-36,surface.y+4,32,28),"closePane",pane.id))
+                list.commands.append(.icon(Rect(surface.x+surface.width-27,surface.y+11,12,12),.close,.muted))
+                list.hits.append(HitRegion(Rect(surface.x+surface.width-36,surface.y+4,32,28),.closePane,pane.id))
                 let content=WorkspaceStyle.content(frame)
                 if pane.content == .tree {
                     if projection==nil { projection=TreeProjection(rows:rows(snapshot:snapshot,state:state,index:index)) }
@@ -183,8 +183,8 @@ public struct WorkspaceLayout: Sendable {
                 let status=node.execution?.isSession == true ? (node.status == .running ? (index.children(of:node.id).contains(where:{$0.status == .running}) ? " · Running":" · Ready"):" · Ended"):""
                 list.text(node.title+status+(editingID == nil ? "":" · Editing"),surface.x+16,surface.y+11,surface.width-62,size:12)
             }
-            list.commands.append(.icon(Rect(surface.x+surface.width-27,surface.y+11,12,12),"close",.muted))
-            list.hits.append(HitRegion(Rect(surface.x+surface.width-36,surface.y+4,32,28),"closePane",pane.id))
+            list.commands.append(.icon(Rect(surface.x+surface.width-27,surface.y+11,12,12),.close,.muted))
+            list.hits.append(HitRegion(Rect(surface.x+surface.width-36,surface.y+4,32,28),.closePane,pane.id))
             let content=WorkspaceStyle.content(frame)
             let inputHeight=state.inputHeights[pane.id] ?? 0
             let viewport=Rect(content.x,content.y,content.width,max(0,content.height-inputHeight))
@@ -217,7 +217,7 @@ public struct WorkspaceLayout: Sendable {
                 list.commands.append(.imageGlow(engraving,inscription,4,glow))
             }
             list.commands.append(.tintedImage(engraving,inscription,state.inscriptionHovered ? state.attentionInk:.muted))
-            list.hits.append(HitRegion(engraving,"inscription"))
+            list.hits.append(HitRegion(engraving,.inscription))
         }
         if !state.pendingKeys.isEmpty { list.text(state.pendingKeys,width-145,footerY+9,130,size:10,ink:.accent) }
         WorkspaceChrome.draw(width:width,unreadCount:state.unreadCount,attentionInk:state.attentionInk,into:&list)
@@ -259,9 +259,9 @@ public struct WorkspaceLayout: Sendable {
             }
             let expandable = index.childCount(node.id)>0 || { switch node.content { case .project,.directory: return true; default: return false } }()
             if expandable {
-                list.commands.append(.icon(Rect(x+2,y+rowHeight/2-5,10,10),state.isExpanded(node) ? "chevronDown":"chevronRight",.muted))
+                list.commands.append(.icon(Rect(x+2,y+rowHeight/2-5,10,10),state.isExpanded(node) ? .chevronDown:.chevronRight,.muted))
             }
-            list.commands.append(.icon(Rect(x+17,y+rowHeight/2-8,16,16),node.content.kind.rawValue,.accent))
+            list.commands.append(.icon(Rect(x+17,y+rowHeight/2-8,16,16),IconName(kind:node.content.kind),.accent))
             let nameWidth=max(30,metricsStart-x-50)
             list.text(node.title,x+40,y+rowHeight/2-8,nameWidth,size:13)
             let metrics=index.aggregate(node.id)
@@ -271,8 +271,8 @@ public struct WorkspaceLayout: Sendable {
             for (j,value) in values.enumerated() {
                 list.commands.append(.rightText(Rect(metricsStart+Double(j)*columnWidth,y+rowHeight/2-7,max(0,columnWidth-12),16),value,10,node.status == .running && j==0 ? .accent:.muted,true))
             }
-            list.hits.append(HitRegion(row,"select",node.id))
-            if expandable { list.hits.append(HitRegion(Rect(x-3,y,19,rowHeight),"expand",node.id)) }
+            list.hits.append(HitRegion(row,.select,node.id))
+            if expandable { list.hits.append(HitRegion(Rect(x-3,y,19,rowHeight),.expand,node.id)) }
         }
         list.commands.append(.unclip)
     }

@@ -22,7 +22,7 @@ final class DictationController {
     private var localModifierMonitor:Any?
     private var globalModifierMonitor:Any?
     private let log=Logger(subsystem:"run.lambda.sting.prototype",category:"dictation")
-    private var enabled=UserDefaults.standard.object(forKey:"Sting.voice.enabled") as? Bool ?? true
+    private var enabled=UserDefaults.standard.object(forKey:.voiceEnabled) as? Bool ?? true
     private var chordHeld=false
     private var task:Task<Void,Never>?
     private var timeout:Task<Void,Never>?
@@ -44,9 +44,9 @@ final class DictationController {
         surface.compose={ [weak self] _,_ in VoiceOverlayLayout().draw(self?.presentation ?? .message("")) }
         surface.action={ [weak self] hit in
             switch hit.action {
-            case "microphone.settings":NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
-            case "microphone.input":NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.sound?input")!)
-            case "microphone.request":self?.requestMicrophoneAccess()
+            case .microphoneSettings:NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+            case .microphoneInput:NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.sound?input")!)
+            case .microphoneRequest:self?.requestMicrophoneAccess()
             default:self?.cancel()
             }
         }
@@ -78,7 +78,7 @@ final class DictationController {
         if let globalModifierMonitor { NSEvent.removeMonitor(globalModifierMonitor) }
     }
     func enableGlobalShortcut() {
-        enabled.toggle(); UserDefaults.standard.set(enabled,forKey:"Sting.voice.enabled")
+        enabled.toggle(); UserDefaults.standard.set(enabled,forKey:.voiceEnabled)
         if !enabled { cancel() }
         present(.message(enabled ? "Voice enabled · hold ⌃⌥":"Voice shortcut disabled"))
     }

@@ -33,7 +33,7 @@ final class ChoicePopover {
     private var controls:ModelControls?
     private var listScroll=ListScrollState()
     private var listOffset:Int { get { listScroll.firstRow } set { listScroll.seek(newValue) } }
-    private var focusControl:String?
+    private var focusControl:HitAction?
     var firstVisibleRow:Int { listOffset }
     private let controlsChanged:((InferenceOptions)->Void)?
     init(title:String,choices:[PopoverChoice],width:Double=390,initialRow:Int?=nil,controls:ModelControls?=nil,controlsChanged:((InferenceOptions)->Void)?=nil,choose:@escaping (Int)->Void,dismissed:@escaping ()->Void) throws {
@@ -54,12 +54,12 @@ final class ChoicePopover {
             if !title.isEmpty { list.text(title,16,12,width-32,size:12,ink:muted) }
             self.controls?.draw(width:width,into:&list)
             if let field=self.focusControl,let controls=self.controls {
-                let y=field=="effort" || controls.efforts.isEmpty ? 42.0:106.0
+                let y=field == .effort || controls.efforts.isEmpty ? 42.0:106.0
                 list.commands.append(.roundedStroke(Rect(10,y-3,width-20,59),8,1,.accent))
             }
             if self.controls != nil {
-                list.commands.append(.icon(Rect(width-34,11,16,16),"refresh",.muted))
-                list.hits.append(.init(Rect(width-45,2,40,34),"reset"))
+                list.commands.append(.icon(Rect(width-34,11,16,16),.refresh,.muted))
+                list.hits.append(.init(Rect(width-45,2,40,34),.reset))
             }
             for i in self.listOffset..<min(choices.count,self.listOffset+6) {
                 let choice=choices[i]
@@ -67,15 +67,15 @@ final class ChoicePopover {
                 if i==self.highlighted { list.commands.append(.rounded(row,8,.raised)) }
                 list.text(choice.title,18,row.y+7,width-56,size:13,ink:dark)
                 list.text(choice.detail,18,row.y+28,width-56,size:10,ink:muted)
-                if choice.selected { list.commands.append(.icon(Rect(width-30,row.y+15,14,14),"check",dark)) }
-                list.hits.append(HitRegion(row,"choose",String(i)))
+                if choice.selected { list.commands.append(.icon(Rect(width-30,row.y+15,14,14),.check,dark)) }
+                list.hits.append(HitRegion(row,.choose,String(i)))
             }
             return list
         }
         surface.action={ [weak self] hit in
             guard let self else { return }
-            if hit.action=="reset" { self.controls?.options=InferenceOptions(); self.controlsChanged?(InferenceOptions()); self.surface.needsDisplay=true }
-            else if ["effort","speed"].contains(hit.action),let index=Int(hit.value) { self.setControl(hit.action,index:index) }
+            if hit.action == .reset { self.controls?.options=InferenceOptions(); self.controlsChanged?(InferenceOptions()); self.surface.needsDisplay=true }
+            else if [.effort,.speed].contains(hit.action),let index=Int(hit.value) { self.setControl(hit.action,index:index) }
             else if let index=Int(hit.value) { self.select(index) }
         }
         surface.pointerAction={ [weak self] point in
@@ -94,14 +94,14 @@ final class ChoicePopover {
         panel.keyHandler={ [weak self] event in
             guard let self else { return false }
             if event.keyCode==48,let controls=self.controls {
-                let keys:[String?]=[nil]+(controls.efforts.isEmpty ? []:["effort"])+(controls.speeds.isEmpty ? []:["speed"])
+                let keys:[HitAction?]=[nil]+(controls.efforts.isEmpty ? []:[.effort])+(controls.speeds.isEmpty ? []:[.speed])
                 let current=keys.firstIndex(where:{$0==self.focusControl}) ?? 0
                 self.focusControl=keys[(current+(event.modifierFlags.contains(.shift) ? keys.count-1:1))%keys.count]
                 self.surface.needsDisplay=true; return true
             }
             if [123,124].contains(event.keyCode),let field=self.focusControl,let controls=self.controls {
-                let current=field=="effort" ? (controls.options.effort.flatMap{controls.efforts.firstIndex(of:$0)}.map{$0+1} ?? 0):(controls.options.speed.flatMap{controls.speeds.firstIndex(of:$0)}.map{$0+1} ?? 0)
-                let count=field=="effort" ? controls.efforts.count:controls.speeds.count
+                let current=field == .effort ? (controls.options.effort.flatMap{controls.efforts.firstIndex(of:$0)}.map{$0+1} ?? 0):(controls.options.speed.flatMap{controls.speeds.firstIndex(of:$0)}.map{$0+1} ?? 0)
+                let count=field == .effort ? controls.efforts.count:controls.speeds.count
                 self.setControl(field,index:min(count,max(0,current+(event.keyCode==123 ? -1:1)))); return true
             }
             switch event.keyCode {
@@ -127,10 +127,10 @@ final class ChoicePopover {
         }
         resignObserver=NotificationCenter.default.addObserver(forName:NSApplication.didResignActiveNotification,object:nil,queue:.main) { [weak self] _ in Task { @MainActor in self?.close() } }
     }
-    private func setControl(_ field:String,index:Int) {
+    private func setControl(_ field:HitAction,index:Int) {
         guard var controls else { return }
-        if field=="effort",index>=0,index<=controls.efforts.count { controls.options.effort=index==0 ? nil:controls.efforts[index-1] }
-        else if field=="speed",index>=0,index<=controls.speeds.count { controls.options.speed=index==0 ? nil:controls.speeds[index-1] }
+        if field == .effort,index>=0,index<=controls.efforts.count { controls.options.effort=index==0 ? nil:controls.efforts[index-1] }
+        else if field == .speed,index>=0,index<=controls.speeds.count { controls.options.speed=index==0 ? nil:controls.speeds[index-1] }
         else { return }
         self.controls=controls; controlsChanged?(controls.options); surface.needsDisplay=true
     }

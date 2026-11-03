@@ -67,9 +67,9 @@ struct GlassThemeTests {
         let list=WorkspaceLayout().draw(snapshot:WorkspaceSnapshot(nodes:[node]),state:state,width:1200,height:800,frames:frames)
         let borders=list.commands.filter { if case .roundedStroke = $0 { return true }; return false }
         #expect(borders.count == state.panes.leaves.count)
-        let hits=list.hits.filter { $0.action=="focusPane" }
+        let hits=list.hits.filter { $0.action == .focusPane }
         #expect(hits.count==state.panes.leaves.count)
         for hit in hits { #expect(hit.rect==frames[hit.value]) }
-        #expect(CommandRegistry.catalog.contains { $0.id=="theme.glass" })
+        #expect(CommandRegistry.catalog.contains { $0.id == .themeGlass })
     }
 }

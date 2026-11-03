@@ -78,3 +78,11 @@ Undo belongs to semantic resource operations. Multi-delete deduplicates overlapp
 `make test` covers protocol, runtime and pure rendering/selection behaviour. `scripts/dev.sh` runs native checks, previews and optimized profiles using the real modules. See [PERFORMANCE.md](PERFORMANCE.md) for measurements and their limits. Native preview scripts do not change application preferences or the active workspace.
 
 The root contains build entry points, source/config/assets, specifications and documentation. Generated output stays in ignored `.build`, `.models` and `dist`; private research stays in ignored `.private`. None belongs in the published source repository.
+
+## Identity ownership
+
+Use `MessageRole` across stored messages, conversation exports and model turns. Translate its raw value only while serializing. `ProviderFormat` is the portable format identity; the model adapter aliases it as `ProxyStyle`.
+
+`CommandID` and `MachineAddress` are open typed values, because plugins and SSH hosts are not a fixed list. `HitAction` and `IconName` are closed render vocabularies shared by producers and consumers. A display title is never a dispatch key. `NoticeKey` owns approval/operation deduplication; `PreferenceKey` owns persistent setting keys. Existing raw JSON values remain unchanged.
+
+Provider JSON fields/events belong to `StingProviders`, action argument fields to `StingProtocol`, and macOS interface IDs to `StingDesktop`. Do not move unrelated strings into one global constants file. The audit and intentional boundary literals are documented in [REVIEW.md](REVIEW.md).

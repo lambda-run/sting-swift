@@ -35,7 +35,7 @@ struct WorkspaceTests {
     @Test func metricsRollUpWithoutDoubleCountingMachineMemory() throws {
         let root = ResourceNode(id: "r", title: "Root", content: .machine(host: "local"), metrics: Metrics(memoryBytes: 100))
         let a = ResourceNode(id: "a", parentID: "r", title: "Process", content: .process(command: "echo"), metrics: Metrics(tokens: 30, bytes: 16, memoryBytes: 20))
-        let b = ResourceNode(id: "b", parentID: "a", title: "Reply", content: .message(role: "assistant", body: "hi"), metrics: Metrics(tokens: 12))
+        let b = ResourceNode(id: "b", parentID: "a", title: "Reply", content: .message(role:.assistant, body: "hi"), metrics: Metrics(tokens: 12))
         let snapshot = WorkspaceSnapshot(nodes: [root, a, b])
         try snapshot.validate()
         #expect(snapshot.aggregate("r").tokens == 42)

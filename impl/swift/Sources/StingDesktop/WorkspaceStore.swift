@@ -39,18 +39,17 @@ final class WorkspaceStore {
     var highlightedID: String? { didSet { if highlightedID != oldValue { notify() } } }
     var secondaryID: String?
     var query = ""
-    var filter = "all"
     var showInspector = true { didSet { notify() } }
-    var showTreeGuides = UserDefaults.standard.object(forKey:"Sting.treeGuides") as? Bool ?? true { didSet { UserDefaults.standard.set(showTreeGuides,forKey:"Sting.treeGuides"); notify() } }
+    var showTreeGuides = UserDefaults.standard.object(forKey:.treeGuides) as? Bool ?? true { didSet { UserDefaults.standard.set(showTreeGuides,forKey:.treeGuides); notify() } }
     var showSidebar = true { didSet { notify() } }
-    var showHiddenFiles = UserDefaults.standard.bool(forKey:"Sting.showHiddenFiles") { didSet { UserDefaults.standard.set(showHiddenFiles,forKey:"Sting.showHiddenFiles"); notify() } }
+    var showHiddenFiles = UserDefaults.standard.bool(forKey:.showHiddenFiles) { didSet { UserDefaults.standard.set(showHiddenFiles,forKey:.showHiddenFiles); notify() } }
     var showPalette = false { didSet { if showPalette { onShowPalette?() } } }
     var paletteQuery = ""
-    var error: String? { didSet { if let error { recordNotice(key:"error:"+error,kind:.error,title:"Needs attention",detail:error); attentionReason=error; onError?(error) } } }
+    var error: String? { didSet { if let error { recordNotice(key:.error(error),kind:.error,title:"Needs attention",detail:error); attentionReason=error; onError?(error) } } }
     var workingDirectory: String
     var composerFocus = 0
     var showProxies = false { didSet { if showProxies { onShowConnections?() } } }
-    private(set) var selectedProvider = "demo" { didSet { notify() } }
+    private(set) var selectedProvider = BuiltinProvider.unconfigured.rawValue { didSet { notify() } }
     var connectedProviders: [String] = []
     var connectedModel = "" { didSet { notify() } }
     var attentionReason:String? { didSet { notify() } }
@@ -58,7 +57,7 @@ final class WorkspaceStore {
     var onAttention:(()->Void)?
     var onShowNotifications:(()->Void)?
     private(set) var inbox:NotificationInbox = {
-        guard let data=UserDefaults.standard.data(forKey:"Sting.notifications"),let value=try? JSONDecoder().decode(NotificationInbox.self,from:data) else { return NotificationInbox() }
+        guard let data=UserDefaults.standard.data(forKey:.notifications),let value=try? JSONDecoder().decode(NotificationInbox.self,from:data) else { return NotificationInbox() }
         return value
     }()
     var unreadCount:Int { inbox.unreadCount }
@@ -67,10 +66,10 @@ final class WorkspaceStore {
         var next=inbox; update(&next)
         guard next != inbox else { return }
         inbox=next
-        UserDefaults.standard.set(try? JSONEncoder().encode(next),forKey:"Sting.notifications")
+        UserDefaults.standard.set(try? JSONEncoder().encode(next),forKey:.notifications)
         notify()
     }
-    func recordNotice(key:String=UUID().uuidString,kind:WorkspaceNotice.Kind,title:String,detail:String="",resourceID:String?=nil) {
+    func recordNotice(key:NoticeKey = .unique(),kind:WorkspaceNotice.Kind,title:String,detail:String="",resourceID:String?=nil) {
         updateInbox { $0.record(key:key,kind:kind,title:title,detail:detail,resourceID:resourceID) }
     }
     func markNoticeRead(_ id:String) { updateInbox { $0.markRead(id) } }
@@ -87,7 +86,7 @@ final class WorkspaceStore {
     }
     func isActionable(_ notice:WorkspaceNotice)->Bool {
         guard notice.kind == .approval,!notice.resolved else { return false }
-        return notice.key==activeApprovalKey || (snapshot.hostRequests ?? []).contains { notice.key=="approval:"+$0.id }
+        return notice.key==activeApprovalKey || (snapshot.hostRequests ?? []).contains { notice.key == .approval($0.id) }
     }
     func respondToNotices(_ ids:Set<String>,approved:Bool) {
         let selected=inbox.notices.filter { ids.contains($0.id) && isActionable($0) }
@@ -95,7 +94,7 @@ final class WorkspaceStore {
         Task {
             for notice in selected {
                 if notice.key==activeApprovalKey { approvalResponse?(approved) }
-                else if let request=(snapshot.hostRequests ?? []).first(where:{notice.key=="approval:"+$0.id}) {
+                else if let request=(snapshot.hostRequests ?? []).first(where:{notice.key == .approval($0.id)}) {
                     do {
                         try await engine.answerHostRequest(id:request.id,approved:approved)
                         snapshot.hostRequests?.removeAll { $0.id==request.id }
@@ -110,11 +109,11 @@ final class WorkspaceStore {
     private let vault=ConnectionVault()
     private var connections=ConnectionVault.State()
     private var restoring:Task<Void,Never>?
-    var approvalMode=ApprovalMode(rawValue:UserDefaults.standard.string(forKey:"Sting.approval") ?? "automatic") ?? .automatic {
-        didSet { UserDefaults.standard.set(approvalMode.rawValue,forKey:"Sting.approval"); notify() }
+    var approvalMode=UserDefaults.standard.string(forKey:.approval).flatMap(ApprovalMode.init(rawValue:)) ?? .automatic {
+        didSet { UserDefaults.standard.set(approvalMode.rawValue,forKey:.approval); notify() }
     }
     private var approvalWindow:NoticeWindow?
-    private var activeApprovalKey:String?
+    private var activeApprovalKey:NoticeKey?
     private var approvalResponse:((Bool)->Void)?
     private var hostRequestTask:Task<Void,Never>?
     private var activeHostRequestID:String?
@@ -130,7 +129,7 @@ final class WorkspaceStore {
     var onError: ((String) -> Void)?
     var onOpenWindow: ((String) -> Void)?
     var onDebugReport:(()->String)?
-    var onPaneAction: ((String) -> Void)?
+    var onPaneAction: ((CommandID) -> Void)?
     var onShowComposer: (() -> Void)?
     var onInsert: (() -> Void)?
     var onSaveDocument: (() -> Void)?
@@ -143,12 +142,12 @@ final class WorkspaceStore {
     var onEnableDictation:(()->Void)?
     var onRequestMicrophone:(()->Void)?
     private(set) var metricSlots:MetricSlots = {
-        guard let data=UserDefaults.standard.data(forKey:"Sting.slots"),let slots=try? JSONDecoder().decode(MetricSlots.self,from:data) else { return MetricSlots() }; return slots
+        guard let data=UserDefaults.standard.data(forKey:.slots),let slots=try? JSONDecoder().decode(MetricSlots.self,from:data) else { return MetricSlots() }; return slots
     }()
     func setSlots(_ columns:[MetricColumn]?) {
         guard let id=selectedID else { return }
         metricSlots.overrides[id]=columns
-        UserDefaults.standard.set(try? JSONEncoder().encode(metricSlots),forKey:"Sting.slots")
+        UserDefaults.standard.set(try? JSONEncoder().encode(metricSlots),forKey:.slots)
         notify()
     }
     private var subscription: Task<Void, Never>?
@@ -254,7 +253,7 @@ final class WorkspaceStore {
         }
     }
     func execute(_ command:WorkspaceCommand) async throws -> String? {
-        if case .send(_,_,let provider,_,_,_) = command,provider=="ChatGPT plan" {
+        if case .send(_,_,let provider,_,_,_) = command,provider==BuiltinProvider.chatGPTPlan.rawValue {
             // Refresh in the desktop before every inference; the daemon receives no refresh token.
             try await engine.connectChatGPT(session:chatGPT.inferenceSession(model:connections.chatGPTModel ?? connectedModel))
         }
@@ -263,68 +262,68 @@ final class WorkspaceStore {
         }
         return try await engine.send(command)
     }
-    func perform(_ action: String) {
+    func perform(_ action: CommandID) {
         guard FocusManager.allows(action) else { return }
         showPalette = false
-        if PaneResizeCommand(rawValue:action) != nil { onPaneAction?(action); return }
-        if action=="theme.glass" {
+        if PaneResizeCommand(rawValue:action.rawValue) != nil { onPaneAction?(action); return }
+        if action == .themeGlass {
             DesktopAppearance.shared.update { $0.glass=true }; announce("Glass on"); return
         }
-        if action=="glass.blur" {
+        if action == .glassBlur {
             DesktopAppearance.shared.update { $0.glassBlur = !$0.blursBackground }
             announce(DesktopAppearance.shared.value.blursBackground ? "Background blur on":"Background blur off"); return
         }
-        if ["glass.opacity.increase","glass.opacity.decrease","glass.opacity.reset"].contains(action) {
+        if [CommandID.glassOpacityIncrease,.glassOpacityDecrease,.glassOpacityReset].contains(action) {
             DesktopAppearance.shared.update {
                 $0.glass=true
-                if action=="glass.opacity.reset" { $0.glassOpacity=nil }
-                else { $0.adjustGlassOpacity(by:action=="glass.opacity.increase" ? 0.05:-0.05) }
+                if action == .glassOpacityReset { $0.glassOpacity=nil }
+                else { $0.adjustGlassOpacity(by:action == .glassOpacityIncrease ? 0.05:-0.05) }
             }
             announce("Glass opacity: \(Int((DesktopAppearance.shared.value.surfaceOpacity*100).rounded()))%")
             return
         }
-        if action.hasPrefix("theme."),let theme=ColorTheme(rawValue:String(action.dropFirst(6))) {
+        if let theme=ColorTheme(commandID:action) {
             DesktopAppearance.shared.update { $0.selectTheme(theme) }; announce("Theme: \(theme.title)"); return
         }
-        if action=="style.glass" {
+        if action == .styleGlass {
             DesktopAppearance.shared.update { $0.toggleGlass() }
             announce(DesktopAppearance.shared.value.glass ? (NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? "Glass on · macOS Reduce Transparency is enabled":"Glass on"):"Glass off")
             return
         }
-        if action=="style.rounded" { DesktopAppearance.shared.update { $0.rounded.toggle() }; return }
+        if action == .styleRounded { DesktopAppearance.shared.update { $0.rounded.toggle() }; return }
         switch action {
-        case "debug.copy":
+        case .debugCopy:
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(onDebugReport?() ?? "Workspace is not open.",forType:.string)
             announce("Debug report copied")
-        case "notifications":onShowNotifications?()
-        case "palette": paletteQuery = ""; showPalette = true
-        case "conversation":
+        case .notifications:onShowNotifications?()
+        case .palette: paletteQuery = ""; showPalette = true
+        case .conversation:
             send(.create(parentID: defaultParentID, title: "New conversation", content: .conversation), select: true)
-        case "workspace":
+        case .workspace:
             prompt(title:"New workspace",initial:"Untitled workspace") { [weak self] title in
                 self?.send(.create(parentID:nil,title:title,content:.workspace),select:true)
             }
-        case "folder": prompt(title: "New folder", initial: "Untitled folder") { [weak self] title in
+        case .folder: prompt(title: "New folder", initial: "Untitled folder") { [weak self] title in
             guard let self else { return }; self.send(.create(parentID: self.selectedID, title: title, content: .folder), select: true)
         }
-        case "rename":
+        case .rename:
             guard let selected else { return }
             prompt(title: "Rename item", initial: selected.title) { [weak self] title in self?.send(.rename(id: selected.id, title: title)) }
-        case "split", "splitDown", "closePane", "tree":
+        case .split, .splitDown, .closePane, .tree:
             if let onPaneAction { onPaneAction(action) }
             else { secondaryID = secondaryID == nil ? selectedID : nil }
-        case "window": if let selectedID { onOpenWindow?(selectedID) }
-        case "inspector": showInspector.toggle()
-        case "sidebar": showSidebar.toggle()
-        case "files.hidden": showHiddenFiles.toggle(); announce(showHiddenFiles ? "Hidden files shown":"Hidden files hidden")
-        case "guides": showTreeGuides.toggle()
-        case "import": importFiles()
-        case "directory": chooseDirectory()
-        case "connect": if let selectedID { send(.connect(id:selectedID),select:true) }
-        case "cancel": if let selectedID { send(.cancel(id: selectedID)) }
-        case "undo": send(.undo,select:true)
-        case "remove", "removeLine":
+        case .window: if let selectedID { onOpenWindow?(selectedID) }
+        case .inspector: showInspector.toggle()
+        case .sidebar: showSidebar.toggle()
+        case .filesHidden: showHiddenFiles.toggle(); announce(showHiddenFiles ? "Hidden files shown":"Hidden files hidden")
+        case .guides: showTreeGuides.toggle()
+        case .`import`: importFiles()
+        case .directory: chooseDirectory()
+        case .connect: if let selectedID { send(.connect(id:selectedID),select:true) }
+        case .cancel: if let selectedID { send(.cancel(id: selectedID)) }
+        case .undo: send(.undo,select:true)
+        case .remove, .removeLine:
             let ids=Array(selectedIDs) // Freeze the group before awaiting confirmation.
             guard !ids.isEmpty else { return }
             Task {
@@ -337,42 +336,42 @@ final class WorkspaceStore {
                     announce("Removed \(plan.nodes.count) \(plan.nodes.count==1 ? "item":"items") · ⌘Z to undo")
                 } catch is CancellationError {} catch { self.error=error.localizedDescription }
             }
-        case "voice.enable": onEnableDictation?()
-        case "voice.access": onRequestMicrophone?()
-        case "file.access":
+        case .voiceEnable: onEnableDictation?()
+        case .voiceAccess: onRequestMicrophone?()
+        case .fileAccess:
             let path=selected?.filePath ?? workingDirectory
             Task {
                 do { if try await fileAccess.request(for:path) { announce("Folder access granted") } }
                 catch { self.error=error.localizedDescription }
             }
-        case "focus": onInsert?()
-        case "composer", "askAI": composerFocus += 1; onShowComposer?()
-        case "save": onSaveDocument?()
-        case "minimizeWindow":NSApp.keyWindow?.miniaturize(nil)
-        case "zoomWindow":NSApp.keyWindow?.zoom(nil)
-        case "closeWindow": NSApp.keyWindow?.performClose(nil)
-        case "keymap", "settings": onEditKeymap?()
-        case "discover":
+        case .focus: onInsert?()
+        case .composer, .askAI: composerFocus += 1; onShowComposer?()
+        case .save: onSaveDocument?()
+        case .minimizeWindow:NSApp.keyWindow?.miniaturize(nil)
+        case .zoomWindow:NSApp.keyWindow?.zoom(nil)
+        case .closeWindow: NSApp.keyWindow?.performClose(nil)
+        case .keymap, .settings: onEditKeymap?()
+        case .discover:
             if let id=defaultParentID { Task { await discover(id) } }
-        case "proxies": showProxies = true
-        case "slots": onSlots?()
-        case let action where action.hasPrefix("view."):
-            if let kind=ResourceViewKind(rawValue:String(action.dropFirst(5))) { onViewKind?(kind) }
+        case .proxies: showProxies = true
+        case .slots: onSlots?()
+        case let action where ResourceViewKind(commandID:action) != nil:
+            if let kind=ResourceViewKind(commandID:action) { onViewKind?(kind) }
         default: break
         }
     }
-    func commandState(_ id:String)->String? {
+    func commandState(_ id:CommandID)->String? {
         let appearance=DesktopAppearance.shared.value
         switch id {
-        case "style.glass":return appearance.glass ? "On":"Off"
-        case "glass.blur":return appearance.blursBackground ? "On":"Off"
-        case "style.rounded":return appearance.rounded ? "On":"Off"
-        case "files.hidden":return showHiddenFiles ? "Shown":"Hidden"
-        case "guides":return showTreeGuides ? "On":"Off"
-        case "sidebar":return showSidebar ? "Shown":"Hidden"
-        case "inspector":return showInspector ? "Shown":"Hidden"
+        case .styleGlass:return appearance.glass ? "On":"Off"
+        case .glassBlur:return appearance.blursBackground ? "On":"Off"
+        case .styleRounded:return appearance.rounded ? "On":"Off"
+        case .filesHidden:return showHiddenFiles ? "Shown":"Hidden"
+        case .guides:return showTreeGuides ? "On":"Off"
+        case .sidebar:return showSidebar ? "Shown":"Hidden"
+        case .inspector:return showInspector ? "Shown":"Hidden"
         default:
-            if id=="theme."+appearance.theme.rawValue { return "Current" }
+            if id.rawValue=="theme."+appearance.theme.rawValue { return "Current" }
             return nil
         }
     }
@@ -388,19 +387,11 @@ final class WorkspaceStore {
         try data.write(to:keymapFile,options:.atomic)
         commandRegistry=registry; DesktopCommands.registry=registry; onKeymapChanged?()
     }
-    func submit(_ text: String, mode: String, parentID: String?) {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        if mode == "run" {
-            let target=parentID ?? defaultParentID
-            let location=CommandLocation.resolve(resourceID:target,index:index,localFallback:workingDirectory)
-            send(.shell(parentID:target,command:text,directory:location.directory,executionTargetID:location.targetID),select:true)
-        } else if let parentID { send(.send(parentID: parentID, text: text, providerID: selectedProvider == "demo" ? nil : selectedProvider), select: true) }
-    }
     func connectProxy(name: String, endpoint: ProxyEndpoint) async throws {
         await restoring?.value
         _ = try endpoint.url("models")
         guard !endpoint.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw WorkspaceError.invalid("Enter a model ID") }
-        try await engine.configureProxy(id: name, baseURL: endpoint.baseURL, model: endpoint.model, style: endpoint.style.rawValue, key: endpoint.apiKey)
+        try await engine.configureProxy(id: name, baseURL: endpoint.baseURL, model: endpoint.model, style: endpoint.style, key: endpoint.apiKey)
         var saved=connections; saved.upsert(.init(name:name,endpoint:endpoint))
         try await vault.save(saved); connections=saved
         if !connectedProviders.contains(name) { connectedProviders.append(name) }
@@ -420,35 +411,35 @@ final class WorkspaceStore {
         await restoring?.value
         await chatGPT.selectModel(model)
         try await engine.connectChatGPT(session:chatGPT.inferenceSession(model:model))
-        var saved=connections; saved.selected="ChatGPT plan"; saved.chatGPTModel=model
+        var saved=connections; saved.selected=BuiltinProvider.chatGPTPlan.rawValue; saved.chatGPTModel=model
         try await vault.save(saved); connections=saved
-        if !connectedProviders.contains("ChatGPT plan") { connectedProviders.append("ChatGPT plan") }
-        selectedProvider="ChatGPT plan"; connectedModel=model
+        if !connectedProviders.contains(BuiltinProvider.chatGPTPlan.rawValue) { connectedProviders.append(BuiltinProvider.chatGPTPlan.rawValue) }
+        selectedProvider=BuiltinProvider.chatGPTPlan.rawValue; connectedModel=model
         recordNotice(kind:.connection,title:"ChatGPT connected",detail:model)
         announce("ChatGPT connected · \(model)")
     }
     private var modelCatalogs:[String:[ModelDescriptor]]=[:]
     private var modelPreferences:[String:InferenceOptions] = {
-        guard let data=UserDefaults.standard.data(forKey:"Sting.inferenceOptions") else { return [:] }
+        guard let data=UserDefaults.standard.data(forKey:.inferenceOptions) else { return [:] }
         return (try? JSONDecoder().decode([String:InferenceOptions].self,from:data)) ?? [:]
     }()
     private var modelPreferenceKey:String { selectedProvider+":"+connectedModel }
     var currentModel:ModelDescriptor {
         if let known=modelCatalogs[selectedProvider]?.first(where:{$0.id==connectedModel}) { return known }
-        let endpoint=selectedProvider=="ChatGPT plan" ? ProxyEndpoint(baseURL:"https://api.openai.com/v1",model:connectedModel,style:.responses):connections.entries.first(where:{$0.name==selectedProvider})?.endpoint
+        let endpoint=selectedProvider==BuiltinProvider.chatGPTPlan.rawValue ? ProxyEndpoint(baseURL:"https://api.openai.com/v1",model:connectedModel,style:.responses):connections.entries.first(where:{$0.name==selectedProvider})?.endpoint
         return endpoint.map { ModelDescriptor.documented(id:connectedModel,endpoint:$0) } ?? ModelDescriptor(id:connectedModel)
     }
     var inferenceOptions:InferenceOptions { currentModel.validated(modelPreferences[modelPreferenceKey] ?? InferenceOptions()) }
     var availableModels:[ModelDescriptor] { modelCatalogs[selectedProvider] ?? (connectedModel.isEmpty ? []:[currentModel]) }
     func setInferenceOptions(_ value:InferenceOptions) {
         modelPreferences[modelPreferenceKey]=currentModel.validated(value)
-        if let data=try? JSONEncoder().encode(modelPreferences) { UserDefaults.standard.set(data,forKey:"Sting.inferenceOptions") }
+        if let data=try? JSONEncoder().encode(modelPreferences) { UserDefaults.standard.set(data,forKey:.inferenceOptions) }
         notify()
     }
     func loadModelCatalog() async throws {
         let provider=selectedProvider
         let models:[ModelDescriptor]
-        if provider=="ChatGPT plan" { models=try await chatGPT.catalog() }
+        if provider==BuiltinProvider.chatGPTPlan.rawValue { models=try await chatGPT.catalog() }
         else if let entry=connections.entries.first(where:{$0.name==provider}) { models=try await ProxyModelProvider(endpoint:entry.endpoint).catalog() }
         else { return }
         modelCatalogs[provider]=models; notify()
@@ -459,11 +450,11 @@ final class WorkspaceStore {
         Task {
             do {
                 var saved=connections
-                if provider=="ChatGPT plan" { saved.chatGPTModel=model; await chatGPT.selectModel(model) }
+                if provider==BuiltinProvider.chatGPTPlan.rawValue { saved.chatGPTModel=model; await chatGPT.selectModel(model) }
                 else if let index=saved.entries.firstIndex(where:{$0.name==provider}) {
                     saved.entries[index].model=model
                     let entry=saved.entries[index]
-                    try await engine.configureProxy(id:entry.name,baseURL:entry.baseURL,model:model,style:entry.style.rawValue,key:entry.key)
+                    try await engine.configureProxy(id:entry.name,baseURL:entry.baseURL,model:model,style:entry.style,key:entry.key)
                 }
                 try await vault.save(saved); connections=saved
                 if provider==selectedProvider { connectedModel=model }
@@ -476,7 +467,7 @@ final class WorkspaceStore {
             do {
                 var saved=connections; saved.selected=name; try await vault.save(saved); connections=saved
                 selectedProvider=name
-                connectedModel=name=="ChatGPT plan" ? (connections.chatGPTModel ?? "") : (saved.entries.first { $0.name==name }?.model ?? "")
+                connectedModel=name==BuiltinProvider.chatGPTPlan.rawValue ? (connections.chatGPTModel ?? "") : (saved.entries.first { $0.name==name }?.model ?? "")
             } catch { self.error=error.localizedDescription }
         }
     }
@@ -484,7 +475,7 @@ final class WorkspaceStore {
         do {
             connections=try await vault.load()
             for entry in connections.entries {
-                try await engine.configureProxy(id:entry.name,baseURL:entry.baseURL,model:entry.model,style:entry.style.rawValue,key:entry.key)
+                try await engine.configureProxy(id:entry.name,baseURL:entry.baseURL,model:entry.model,style:entry.style,key:entry.key)
                 connectedProviders.append(entry.name)
             }
             chatGPTEmail=await chatGPT.connectedEmail()
@@ -493,17 +484,17 @@ final class WorkspaceStore {
                 if model.isEmpty { model=try await chatGPT.models().first ?? "" }
                 if !model.isEmpty {
                     connections.chatGPTModel=model
-                    if connections.selected=="demo" { connections.selected="ChatGPT plan" }
+                    if connections.selected==BuiltinProvider.unconfigured.rawValue { connections.selected=BuiltinProvider.chatGPTPlan.rawValue }
                     try await vault.save(connections)
                     try await engine.connectChatGPT(session:chatGPT.inferenceSession(model:model))
                 }
-                connectedProviders.append("ChatGPT plan")
+                connectedProviders.append(BuiltinProvider.chatGPTPlan.rawValue)
             }
             // Recover an older saved login even before the selection ledger existed.
-            let name=connections.selected=="demo" && chatGPTEmail != nil ? "ChatGPT plan":connections.selected
+            let name=connections.selected==BuiltinProvider.unconfigured.rawValue && chatGPTEmail != nil ? BuiltinProvider.chatGPTPlan.rawValue:connections.selected
             if connectedProviders.contains(name) {
                 selectedProvider=name
-                connectedModel=name=="ChatGPT plan" ? model:(connections.entries.first { $0.name==name }?.model ?? "")
+                connectedModel=name==BuiltinProvider.chatGPTPlan.rawValue ? model:(connections.entries.first { $0.name==name }?.model ?? "")
             }
         } catch { self.error=error.localizedDescription }
     }
@@ -524,7 +515,7 @@ final class WorkspaceStore {
                 let approved:Bool
                 switch request.kind {
                 case .approval(let spec,let call,_):
-                    if spec.name==BuiltinAction.resourceRemove.rawValue,let ids=call.arguments["resourceIDs"]?.strings,
+                    if spec.name==BuiltinAction.resourceRemove.rawValue,let ids=call.arguments[ActionField.resourceIDs.rawValue]?.strings,
                        let plan=try? RemovalSelection(ids:ids,snapshot:self.snapshot) {
                         let prompt=RemovalPrompt(selection:plan,snapshot:self.snapshot)
                         approved=await self.approve(title:prompt.title,message:prompt.message,confirmLabel:prompt.action,destructive:true,removal:prompt)
@@ -546,7 +537,7 @@ final class WorkspaceStore {
     func approve(title:String,message:String,confirmLabel:String="Allow once",destructive:Bool=false,removal:RemovalPrompt?=nil,preformatted:Bool=false) async -> Bool {
         guard approvalWindow == nil else { return false }
         attentionReason=title
-        let noticeKey=activeHostRequestID.map { "approval:"+$0 } ?? "local-approval:"+UUID().uuidString
+        let noticeKey=activeHostRequestID.map(NoticeKey.approval) ?? .localApproval()
         activeApprovalKey=noticeKey
         recordNotice(key:noticeKey,kind:.approval,title:title,detail:message)
         return await withCheckedContinuation { continuation in
@@ -560,7 +551,7 @@ final class WorkspaceStore {
             }
             approvalResponse=finish
             do {
-                approvalWindow=try NoticeWindow(title:title,message:message,choices:destructive ? ["Cancel",confirmLabel]:[confirmLabel,"Cancel"],destructiveIndex:destructive ? 1:nil,confirmationKeys:ConfirmationKeys(affirmative:destructive ? 1:0,negative:destructive ? 0:1,affirmativeKey:commandRegistry.binding(for:"confirmYes"),negativeKey:commandRegistry.binding(for:"confirmNo")),removal:removal,preformatted:preformatted) { finish($0==(destructive ? 1:0)) }
+                approvalWindow=try NoticeWindow(title:title,message:message,choices:destructive ? ["Cancel",confirmLabel]:[confirmLabel,"Cancel"],destructiveIndex:destructive ? 1:nil,confirmationKeys:ConfirmationKeys(affirmative:destructive ? 1:0,negative:destructive ? 0:1,affirmativeKey:commandRegistry.binding(for:.confirmYes),negativeKey:commandRegistry.binding(for:.confirmNo)),removal:removal,preformatted:preformatted) { finish($0==(destructive ? 1:0)) }
                 approvalWindow?.didClose={ finish(false) }
                 approvalWindow?.showWindow(nil)
             } catch { finish(false) }

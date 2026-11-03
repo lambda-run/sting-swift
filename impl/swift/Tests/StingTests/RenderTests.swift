@@ -9,7 +9,7 @@ struct RenderTests {
         var state=CanvasState(); state.inscriptionPath="inscription.png"
         for width in [800.0,1200,2000] {
             let ordinary=WorkspaceLayout().draw(snapshot:.init(),state:state,width:width,height:600,frames:[:])
-            let hit=try #require(ordinary.hits.first(where:{$0.action=="inscription"}))
+            let hit=try #require(ordinary.hits.first(where:{$0.action == .inscription}))
             #expect(abs(hit.rect.x+hit.rect.width/2-width/2)<0.1)
             #expect(!ordinary.commands.contains { if case .imageGlow = $0 { true } else { false } })
             var hovered=state; hovered.inscriptionHovered=true
@@ -72,7 +72,7 @@ struct RenderTests {
         #expect(try encoder.encode(a)==encoder.encode(b))
         let restored=try JSONDecoder().decode(DisplayList.self,from:encoder.encode(a))
         #expect(restored.hits.count==a.hits.count)
-        let row=try #require(a.hits.first { $0.action=="select" && $0.value=="r" })
+        let row=try #require(a.hits.first { $0.action == .select && $0.value=="r" })
         #expect(restored.hit(x:row.rect.x+row.rect.width/2,y:row.rect.y+row.rect.height/2)?.value=="r")
     }
     @Test func markdownAndChartRenderInsideAnyAssignedViewport() {
@@ -119,7 +119,7 @@ struct RenderTests {
     }
     @Test func removalCopyNamesChatsAndOnlyMentionsRelevantConsequences() {
         let chat=ResourceNode(id:"c",title:"Discussion",content:.conversation)
-        let message=ResourceNode(id:"m",parentID:"c",title:"Hello",content:.message(role:"user",body:"Hello"))
+        let message=ResourceNode(id:"m",parentID:"c",title:"Hello",content:.message(role:.user,body:"Hello"))
         let prompt=RemovalPrompt(node:chat,snapshot:WorkspaceSnapshot(nodes:[chat,message]))
         #expect(prompt.title=="Delete chat?")
         #expect(prompt.action=="Delete 2 items")

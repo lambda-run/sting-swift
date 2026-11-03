@@ -54,16 +54,16 @@ public enum DrawCommand: Codable, Sendable {
     case image(Rect, String)
     case tintedImage(Rect,String,Ink)
     case imageGlow(Rect,String,Double,Ink)
-    case icon(Rect, String, Ink)
+    case icon(Rect, IconName, Ink)
     case clip(Rect)
     case clipRounded(Rect, Double)
     case unclip
 }
 public struct HitRegion: Codable, Sendable {
     public var rect: Rect
-    public var action: String
+    public var action: HitAction
     public var value: String
-    public init(_ rect: Rect, _ action: String, _ value: String = "") { self.rect=rect; self.action=action; self.value=value }
+    public init(_ rect: Rect, _ action: HitAction, _ value: String = "") { self.rect=rect; self.action=action; self.value=value }
 }
 public struct DisplayList: Codable, Sendable {
     public var width, height: Double

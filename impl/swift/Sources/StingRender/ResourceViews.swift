@@ -37,11 +37,28 @@ public struct HexRenderer:Sendable {
                 let value=bytes[offset+j],x=rect.x+98+Double(j)*24
                 if selection==offset+j { list.fill(Rect(x-3,y-2,23,20),.selected) }
                 list.text(String(format:"%02X",value),x,y,23,size:11,ink:selection==offset+j ? .accent:.text,mono:true)
-                list.hits.append(HitRegion(Rect(x-3,y-2,24,22),"hex.select",String(offset+j)))
+                list.hits.append(HitRegion(Rect(x-3,y-2,24,22),.hexSelect,String(offset+j)))
                 ascii.append(value>=32 && value<127 ? Character(UnicodeScalar(value)):"·")
             }
             list.text(ascii,rect.x+105+Double(columns)*24,y,Double(columns)*9,size:11,ink:.muted,mono:true)
         }
         if totalBytes>data.count { list.text("Preview: first \(MetricFormatting.bytes(Double(data.count))) of \(MetricFormatting.bytes(Double(totalBytes)))",rect.x+12,rect.y+rect.height-24,rect.width-24,size:10,ink:.muted) }
+    }
+}
+
+public extension ResourceViewKind {
+    var commandID:CommandID {
+        switch self {
+        case .automatic:.viewAutomatic
+        case .text:.viewText
+        case .markdown:.viewMarkdown
+        case .image:.viewImage
+        case .hex:.viewHex
+        case .chart:.viewChart
+        }
+    }
+    init?(commandID:CommandID) {
+        guard let kind=Self.allCases.first(where:{$0.commandID==commandID}) else { return nil }
+        self=kind
     }
 }

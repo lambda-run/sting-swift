@@ -40,10 +40,10 @@ struct LightThemeTests {
     @Test func embeddedControlsTakePriorityOverDragging() {
         var list=DisplayList(width:1000,height:500)
         WorkspaceChrome.draw(width:1000,into:&list)
-        #expect(list.hit(x:22,y:19)?.action=="window.close")
-        #expect(list.hit(x:44,y:19)?.action=="window.minimize")
-        #expect(list.hit(x:66,y:19)?.action=="window.zoom")
-        #expect(list.hit(x:400,y:19)?.action=="window.drag")
+        #expect(list.hit(x:22,y:19)?.action == .windowClose)
+        #expect(list.hit(x:44,y:19)?.action == .windowMinimize)
+        #expect(list.hit(x:66,y:19)?.action == .windowZoom)
+        #expect(list.hit(x:400,y:19)?.action == .windowDrag)
         let frame=WorkspaceLayout().workspaceRect(width:1000,height:500)
         #expect(frame.y>=WorkspaceChrome.height)
     }
@@ -51,7 +51,7 @@ struct LightThemeTests {
         let state=CanvasState(),layout=WorkspaceLayout()
         let frames=state.panes.frames(in:layout.workspaceRect(width:1200,height:800))
         let list=layout.draw(snapshot:WorkspaceSnapshot(),state:state,width:1200,height:800,frames:frames)
-        for hit in list.hits where hit.action=="closePane" {
+        for hit in list.hits where hit.action == .closePane {
             let frame=WorkspaceStyle.surface(frames[hit.value]!)
             #expect(frame.contains(hit.rect.x,hit.rect.y))
             #expect(frame.contains(hit.rect.x+hit.rect.width,hit.rect.y+hit.rect.height))
@@ -77,7 +77,7 @@ extension LightThemeTests {
     }
     @Test func inputWarningUsesQuietActionWithoutFilledPill() throws {
         let list=VoiceOverlayLayout().draw(.inputProblem("No microphone audio received","Check the input device and try again."))
-        let action=try #require(list.hits.first { $0.action=="microphone.input" })
+        let action=try #require(list.hits.first { $0.action == .microphoneInput })
         #expect(action.rect.width<=120 && action.rect.height>=28)
         #expect(list.width<=320 && list.height<=88)
         #expect(!list.commands.contains { if case .rounded = $0 { return true }; return false })

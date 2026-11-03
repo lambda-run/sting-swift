@@ -31,14 +31,14 @@ struct InteractionTests {
     }
     @Test func editingNeverRoutesDestructiveKeysIntoWorkspace() {
         for focus in [CommandFocus.textInput,.document,.dialog] {
-            #expect(!CommandFocusPolicy.allows("remove",in:focus))
-            #expect(!CommandFocusPolicy.allows("rename",in:focus))
-            #expect(!CommandFocusPolicy.allows("cancel",in:focus))
+            #expect(!CommandFocusPolicy.allows(.remove,in:focus))
+            #expect(!CommandFocusPolicy.allows(.rename,in:focus))
+            #expect(!CommandFocusPolicy.allows(.cancel,in:focus))
         }
-        #expect(CommandFocusPolicy.allows("remove",in:.workspace))
-        #expect(CommandFocusPolicy.allows("save",in:.document))
-        #expect(!CommandFocusPolicy.allows("save",in:.textInput))
-        #expect(CommandFocusPolicy.allows("palette",in:.textInput))
+        #expect(CommandFocusPolicy.allows(.remove,in:.workspace))
+        #expect(CommandFocusPolicy.allows(.save,in:.document))
+        #expect(!CommandFocusPolicy.allows(.save,in:.textInput))
+        #expect(CommandFocusPolicy.allows(.palette,in:.textInput))
     }
     @Test func rowsUseTheirOwnSlotsWithoutColumnHeaders() {
         let mac=ResourceNode(id:"mac",title:"Mac",content:.machine(host:"localhost"),metrics:Metrics(receiveBytesPerSecond:12_000_000,sendBytesPerSecond:4_000_000))
@@ -142,7 +142,7 @@ struct InteractionTests {
         let leaf=ResourceNode(id:"l",parentID:"c",title:"L",content:.note(body:""))
         var state=CanvasState(); state.expanded=["r","c"]; state.sidebar=false
         let list=WorkspaceLayout().draw(snapshot:WorkspaceSnapshot(nodes:[root,child,leaf]),state:state,width:1200,height:800,frames:[:])
-        let arrows=list.commands.compactMap { command -> Rect? in if case .icon(let r,let name,_)=command,name=="chevronDown" { return r }; return nil }
+        let arrows=list.commands.compactMap { command -> Rect? in if case .icon(let r,let name,_)=command,name == .chevronDown { return r }; return nil }
         let lines=list.commands.compactMap { command -> [Double]? in if case .line(let x1,let y1,let x2,let y2,_,_)=command { return [x1,y1,x2,y2] }; return nil }
         for arrow in arrows { for l in lines {
             let intersects=l[0]<arrow.x+arrow.width && l[2]>arrow.x && l[1]<arrow.y+arrow.height && l[3]>arrow.y

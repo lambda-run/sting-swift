@@ -45,7 +45,7 @@ struct WorkspaceInteractionTests {
     }
     @Test func notificationRangeUsesTheSameSelectionAndBatchesOnlySelectedRows() throws {
         var inbox=NotificationInbox()
-        let ids=(0..<4).map { inbox.record(key:String($0),kind:.finished,title:String($0)) }
+        let ids=(0..<4).map { inbox.record(key:NoticeKey(rawValue:String($0)),kind:.finished,title:String($0)) }
         var selection=RowSelection(); selection.replace(ids[0]); selection.toggleVisualRows()
         selection.select(ids[2],gesture:.extend,visible:ids)
         inbox.markRead(selection.ids)
@@ -53,10 +53,10 @@ struct WorkspaceInteractionTests {
         inbox.dismiss(selection.ids)
         #expect(inbox.notices.map(\.id)==[ids[3]])
         let registry=try CommandRegistry(definitions:CommandRegistry.catalog)
-        #expect(registry.resolve("n",scope:.normal)=="notifications")
-        #expect(registry.resolve("n",scope:.notifications)==NotificationAction.decline.rawValue)
-        #expect(registry.resolve("y",scope:.notifications)==NotificationAction.approve.rawValue)
-        #expect(registry.resolve("cmd+ctrl+left",scope:.normal)==PaneResizeCommand.left.rawValue)
+        #expect(registry.resolve("n",scope:.normal) == .notifications)
+        #expect(registry.resolve("n",scope:.notifications) == .noticeDecline)
+        #expect(registry.resolve("y",scope:.notifications) == .noticeApprove)
+        #expect(registry.resolve("cmd+ctrl+left",scope:.normal) == .paneResizeLeft)
     }
     @Test func treeNavigationCollapsesThenMovesToParentAtEveryDepth() {
         let root=ResourceNode(id:"root",title:"Root",content:.workspace)

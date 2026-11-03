@@ -71,7 +71,7 @@ public actor StdioWorkspaceClient:WorkspaceClient {
     private func call(command:WorkspaceCommand?=nil,operation:RuntimeOperation?=nil) async throws -> WireReply {
         let reply=try await transport.request(WireRequest(id:UUID().uuidString,command:command,operation:operation))
         if let error=reply.error {
-            if reply.errorCode=="fileAccessDenied" { throw WorkspaceError.fileAccessDenied(error) }; throw WorkspaceError.invalid(error)
+            if reply.errorCode == .fileAccessDenied { throw WorkspaceError.fileAccessDenied(error) }; throw WorkspaceError.invalid(error)
         }
         if let snapshot=reply.snapshot,snapshot.revision >= (latest?.revision ?? -1) {
             latest=snapshot
@@ -93,7 +93,7 @@ public actor StdioWorkspaceClient:WorkspaceClient {
     public func saveDocument(_ document:EditableDocument,text:String) async throws -> EditableDocument {
         guard let result=try await call(operation:.saveDocument(document:document,text:text)).document else { throw WorkspaceError.invalid("Daemon did not return the saved document") }; return result
     }
-    public func configureProxy(id:String,baseURL:String,model:String,style:String,key:String) async throws { _ = try await call(operation:.configureProxy(id:id,baseURL:baseURL,model:model,style:style,key:key)) }
+    public func configureProxy(id:String,baseURL:String,model:String,style:ProviderFormat,key:String) async throws { _ = try await call(operation:.configureProxy(id:id,baseURL:baseURL,model:model,style:style,key:key)) }
     public func connectChatGPT(session:ChatGPTSession) async throws { _ = try await call(operation:.connectChatGPT(session:session)) }
     public func lastError() -> String? { failure }
     public func snapshots()->AsyncStream<WorkspaceSnapshot> {

@@ -9,76 +9,75 @@ public enum ModelRequestBody {
         try encode(ModelRequest(messages:messages),model:model,style:style)
     }
     public static func encode(_ request:ModelRequest,model:String,style:ProxyStyle) throws -> Data {
-        guard request.messages.allSatisfy({["system","developer","user","assistant","tool"].contains($0.role)}) else { throw WorkspaceError.invalid("Unsupported conversation role") }
-        var body:[String:Any] = ["model":model,"stream":true]
+        var body:[String:Any] = [ModelField.model.rawValue:model,ModelField.stream.rawValue:true]
         if let effort=request.options.effort {
             guard style != .anthropic else { throw WorkspaceError.invalid("This connection does not advertise thinking controls.") }
-            if style == .responses { body["reasoning"]=["effort":effort.rawValue] }
-            else { body["reasoning_effort"]=effort.rawValue }
+            if style == .responses { body[ModelField.reasoning.rawValue]=[ModelField.effort.rawValue:effort.rawValue] }
+            else { body[ModelField.reasoningEffort.rawValue]=effort.rawValue }
         }
         if let speed=request.options.speed {
             guard style != .anthropic else { throw WorkspaceError.invalid("This connection does not advertise speed controls.") }
-            body["service_tier"]=speed == .fast ? "fast":"default"
+            body[ModelField.serviceTier.rawValue]=speed == .fast ? InferenceSpeed.fast.rawValue:"default"
         }
         switch style {
         case .responses:
             var input:[[String:Any]]=[]
             for turn in request.messages {
-                if turn.role == "tool" {
-                    for result in turn.toolResults { input.append(["type":"function_call_output","call_id":result.callID,"output":try json(result)]) }
-                } else if turn.providerFormat==style.rawValue,let items=turn.providerItems,!items.isEmpty {
+                if turn.role == .tool {
+                    for result in turn.toolResults { input.append([ModelField.type.rawValue:ModelItemType.functionCallOutput.rawValue,ModelField.callId.rawValue:result.callID,ModelField.output.rawValue:try json(result)]) }
+                } else if turn.providerFormat==style,let items=turn.providerItems,!items.isEmpty {
                     input += try object(items) as? [[String:Any]] ?? []
                 } else {
-                    if !turn.content.isEmpty { input.append(["role":turn.role,"content":turn.content]) }
-                    for call in turn.toolCalls { input.append(["type":"function_call","call_id":call.id,"name":call.name,"arguments":try json(call.arguments)]) }
+                    if !turn.content.isEmpty { input.append([ModelField.role.rawValue:turn.role.rawValue,ModelField.content.rawValue:turn.content]) }
+                    for call in turn.toolCalls { input.append([ModelField.type.rawValue:ModelItemType.functionCall.rawValue,ModelField.callId.rawValue:call.id,ModelField.name.rawValue:call.name,ModelField.arguments.rawValue:try json(call.arguments)]) }
                 }
             }
-            body["store"]=false; body["input"]=input
+            body[ModelField.store.rawValue]=false; body[ModelField.input.rawValue]=input
             if !request.tools.isEmpty {
-                body["tools"]=try object(request.tools.map(ToolWireFormat.openAI))
-                body["include"]=["reasoning.encrypted_content"]
+                body[ModelField.tools.rawValue]=try object(request.tools.map(ToolWireFormat.openAI))
+                body[ModelField.include.rawValue]=["reasoning.encrypted_content"]
             }
         case .openAI:
             var messages:[[String:Any]]=[]
             for turn in request.messages {
-                if turn.role == "tool" {
-                    for result in turn.toolResults { messages.append(["role":"tool","tool_call_id":result.callID,"content":try json(result)]) }
+                if turn.role == .tool {
+                    for result in turn.toolResults { messages.append([ModelField.role.rawValue:MessageRole.tool.rawValue,ModelField.toolCallId.rawValue:result.callID,ModelField.content.rawValue:try json(result)]) }
                 } else {
-                    var message:[String:Any]=["role":turn.role,"content":turn.content]
+                    var message:[String:Any]=[ModelField.role.rawValue:turn.role.rawValue,ModelField.content.rawValue:turn.content]
                     if !turn.toolCalls.isEmpty {
-                        message["tool_calls"]=try turn.toolCalls.map { ["id":$0.id,"type":"function","function":["name":$0.name,"arguments":try json($0.arguments)]] as [String:Any] }
+                        message[ModelField.toolCalls.rawValue]=try turn.toolCalls.map { [ModelField.id.rawValue:$0.id,ModelField.type.rawValue:ModelItemType.function.rawValue,ModelField.function.rawValue:[ModelField.name.rawValue:$0.name,ModelField.arguments.rawValue:try json($0.arguments)]] as [String:Any] }
                     }
                     messages.append(message)
                 }
             }
-            body["messages"]=messages; body["stream_options"]=["include_usage":true]
+            body[ModelField.messages.rawValue]=messages; body[ModelField.streamOptions.rawValue]=[ModelField.includeUsage.rawValue:true]
             if !request.tools.isEmpty {
-                body["tools"]=try request.tools.map { spec -> [String:Any] in
-                    ["type":"function","function":["name":spec.name,"description":spec.description,"parameters":try object(spec.inputSchema),"strict":true]]
+                body[ModelField.tools.rawValue]=try request.tools.map { spec -> [String:Any] in
+                    [ModelField.type.rawValue:ModelItemType.function.rawValue,ModelField.function.rawValue:[ModelField.name.rawValue:spec.name,ModelField.description.rawValue:spec.description,ModelField.parameters.rawValue:try object(spec.inputSchema),ModelField.strict.rawValue:true]]
                 }
             }
         case .anthropic:
-            body["max_tokens"]=4096
-            let system=request.messages.filter { $0.role == "system" || $0.role == "developer" }.map(\.content).joined(separator:"\n\n")
-            if !system.isEmpty { body["system"]=system }
+            body[ModelField.maxTokens.rawValue]=4096
+            let system=request.messages.filter { $0.role.isInstruction }.map(\.content).joined(separator:"\n\n")
+            if !system.isEmpty { body[ModelField.system.rawValue]=system }
             var messages:[[String:Any]]=[]
-            for turn in request.messages where !["system","developer"].contains(turn.role) {
-                let role=turn.role == "tool" ? "user":turn.role
+            for turn in request.messages where !turn.role.isInstruction {
+                let role:MessageRole=turn.role == .tool ? .user:turn.role
                 var blocks:[[String:Any]]=[]
-                if turn.role == "tool" {
-                    blocks=try turn.toolResults.map { ["type":"tool_result","tool_use_id":$0.callID,"content":try json($0),"is_error":$0.isError] }
-                } else if turn.providerFormat==style.rawValue,let items=turn.providerItems,!items.isEmpty {
+                if turn.role == .tool {
+                    blocks=try turn.toolResults.map { [ModelField.type.rawValue:ModelItemType.toolResult.rawValue,ModelField.toolUseId.rawValue:$0.callID,ModelField.content.rawValue:try json($0),ModelField.isError.rawValue:$0.isError] }
+                } else if turn.providerFormat==style,let items=turn.providerItems,!items.isEmpty {
                     blocks=try object(items) as? [[String:Any]] ?? []
                 } else {
-                    if !turn.content.isEmpty { blocks.append(["type":"text","text":turn.content]) }
-                    for call in turn.toolCalls { blocks.append(["type":"tool_use","id":call.id,"name":call.name,"input":try object(call.arguments)]) }
+                    if !turn.content.isEmpty { blocks.append([ModelField.type.rawValue:ModelItemType.text.rawValue,ModelField.text.rawValue:turn.content]) }
+                    for call in turn.toolCalls { blocks.append([ModelField.type.rawValue:ModelItemType.toolUse.rawValue,ModelField.id.rawValue:call.id,ModelField.name.rawValue:call.name,ModelField.input.rawValue:try object(call.arguments)]) }
                 }
-                if messages.last?["role"] as? String == role {
-                    messages[messages.count-1]["content"]=(messages.last?["content"] as? [[String:Any]] ?? [])+blocks
-                } else { messages.append(["role":role,"content":blocks]) }
+                if messages.last?[ModelField.role.rawValue] as? String == role.rawValue {
+                    messages[messages.count-1][ModelField.content.rawValue]=(messages.last?[ModelField.content.rawValue] as? [[String:Any]] ?? [])+blocks
+                } else { messages.append([ModelField.role.rawValue:role.rawValue,ModelField.content.rawValue:blocks]) }
             }
-            body["messages"]=messages
-            if !request.tools.isEmpty { body["tools"]=try object(request.tools.map(ToolWireFormat.claude)) }
+            body[ModelField.messages.rawValue]=messages
+            if !request.tools.isEmpty { body[ModelField.tools.rawValue]=try object(request.tools.map(ToolWireFormat.claude)) }
         }
         let data=try JSONSerialization.data(withJSONObject:body)
         guard data.count<=8*1024*1024 else { throw WorkspaceError.invalid("Conversation exceeds the 8 MiB request limit. Start a new branch.") }

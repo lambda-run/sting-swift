@@ -2,25 +2,25 @@ import AppKit
 import StingProtocol
 
 struct AppAction: Identifiable {
-    let id: String
+    let id: CommandID
     let title: String
     let symbol: String
     let key: String
     let modifiers: NSEvent.ModifierFlags
-    var aliasFor:String?
+    var aliasFor:CommandID?
     var keyEquivalent:String {
-        switch key {
-        case "left":"\u{f702}"
-        case "right":"\u{f703}"
-        case "up":"\u{f700}"
-        case "down":"\u{f701}"
-        case "backspace":"\u{8}"
+        switch NamedKey(rawValue:key) {
+        case .left:"\u{f702}"
+        case .right:"\u{f703}"
+        case .up:"\u{f700}"
+        case .down:"\u{f701}"
+        case .backspace:"\u{8}"
         default:key
         }
     }
     var shortcut: String {
         (modifiers.contains(.control) ? "⌃" : "") + (modifiers.contains(.option) ? "⌥" : "") +
-        (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "") + (key=="backspace" ? "⌫":key.uppercased())
+        (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "") + (NamedKey(rawValue:key) == .backspace ? "⌫":key.uppercased())
     }
 }
 
@@ -32,27 +32,31 @@ enum DesktopCommands {
         registry.definitions.filter { $0.scope == .global || $0.scope == .normal }.map { definition in
             let parts = (registry.binding(for: definition.id) ?? "").split(separator: "+").map(String.init)
             var modifiers: NSEvent.ModifierFlags = []
-            if parts.contains("cmd") { modifiers.insert(.command) }
-            if parts.contains("ctrl") { modifiers.insert(.control) }
-            if parts.contains("alt") { modifiers.insert(.option) }
-            if parts.contains("shift") { modifiers.insert(.shift) }
-            let icons = ["palette":"command", "conversation":"bubble.left.and.bubble.right", "folder":"folder.badge.plus", "import":"square.and.arrow.down", "split":"rectangle.split.2x1", "splitDown":"rectangle.split.1x2", "closePane":"xmark", "window":"macwindow.badge.plus", "inspector":"sidebar.right", "rename":"pencil", "cancel":"stop.circle", "focus":"text.cursor", "directory":"folder", "proxies":"network", "keymap":"keyboard"]
+            for modifier in parts.dropLast().compactMap(KeyModifier.init(rawValue:)) {
+                switch modifier {
+                case .command:modifiers.insert(.command)
+                case .control:modifiers.insert(.control)
+                case .option:modifiers.insert(.option)
+                case .shift:modifiers.insert(.shift)
+                }
+            }
+            let icons:[CommandID:String] = [.palette:"command", .conversation:"bubble.left.and.bubble.right", .folder:"folder.badge.plus", .`import`:"square.and.arrow.down", .split:"rectangle.split.2x1", .splitDown:"rectangle.split.1x2", .closePane:"xmark", .window:"macwindow.badge.plus", .inspector:"sidebar.right", .rename:"pencil", .cancel:"stop.circle", .focus:"text.cursor", .directory:"folder", .proxies:"network", .keymap:"keyboard"]
             return AppAction(id: definition.id, title: definition.title, symbol: icons[definition.id] ?? "keyboard", key: parts.last ?? "", modifiers: modifiers,aliasFor:definition.aliasFor)
         }
     }
-    static func action(_ id: String) -> AppAction { all.first { $0.id == id }! }
+    static func action(_ id: CommandID) -> AppAction { all.first { $0.id == id }! }
 }
 
 @MainActor
 final class MenuRouter: NSObject,NSMenuItemValidation {
     weak var store: WorkspaceStore?
     @objc func invoke(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
+        guard let id = sender.representedObject as? CommandID else { return }
         guard FocusManager.allows(id) else { return }
         store?.perform(id)
     }
     func validateMenuItem(_ item:NSMenuItem)->Bool {
-        guard let id=item.representedObject as? String else { return true }
+        guard let id=item.representedObject as? CommandID else { return true }
         return FocusManager.allows(id)
     }
     func install(store: WorkspaceStore) {

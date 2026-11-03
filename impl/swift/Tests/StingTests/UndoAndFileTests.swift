@@ -9,9 +9,9 @@ struct UndoAndFileTests {
         let registry=try CommandRegistry(definitions:CommandRegistry.catalog)
         var keys=NormalKeyState()
         #expect(keys.consume("d",registry:registry)==nil)
-        #expect(keys.consume("d",registry:registry)?.id=="removeLine")
+        #expect(keys.consume("d",registry:registry)?.id == .removeLine)
         #expect(registry.resolve("d d",scope:.global)==nil)
-        #expect(!CommandFocusPolicy.allows("removeLine",in:.document))
+        #expect(!CommandFocusPolicy.allows(.removeLine,in:.document))
     }
     @Test func nativeTrashAndUndoRestoreTheActualFile() async throws {
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -77,7 +77,7 @@ struct UndoAndFileTests {
         var list=DisplayList(width:800,height:400); plot.draw(in:Rect(0,0,800,400),into:&list)
         #expect(!list.commands.isEmpty)
         let layout=WorkspaceLayout().draw(snapshot:WorkspaceSnapshot(),state:CanvasState(),width:1200,height:800,frames:[:])
-        #expect(!layout.hits.contains(where:{$0.action=="chart"}))
+        #expect(!layout.hits.contains(where:{$0.action.rawValue=="chart"}))
     }
     @Test func permissionErrorsKeepTheirTypeAcrossTheWire() throws {
         let error=NSError(domain:NSCocoaErrorDomain,code:NSFileWriteNoPermissionError)
@@ -86,8 +86,8 @@ struct UndoAndFileTests {
         let wrapped=NSError(domain:NSCocoaErrorDomain,code:NSFileWriteUnknownError,userInfo:[NSUnderlyingErrorKey:posix])
         #expect(WorkspaceError.isFileAccessDenied(wrapped))
         #expect(!WorkspaceError.isFileAccessDenied(NSError(domain:NSPOSIXErrorDomain,code:Int(POSIXErrorCode.ENOSPC.rawValue))))
-        let reply=WireReply(id:"save",error:"Access denied",errorCode:"fileAccessDenied")
-        #expect(try WireCodec.decoder().decode(WireReply.self,from:WireCodec.encoder().encode(reply)).errorCode=="fileAccessDenied")
+        let reply=WireReply(id:"save",error:"Access denied",errorCode:.fileAccessDenied)
+        #expect(try WireCodec.decoder().decode(WireReply.self,from:WireCodec.encoder().encode(reply)).errorCode == .fileAccessDenied)
     }
     @Test func selectedFolderBookmarkReachesTheDaemon() async throws {
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

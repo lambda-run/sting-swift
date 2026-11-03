@@ -8,7 +8,7 @@ struct WorkspaceIndexTests {
         var nodes=[ResourceNode(id:"root",title:"Root",content:.workspace,metrics:Metrics(memoryBytes:10000))]
         for i in 0..<64 {
             let parent=i==0 ? "root":"n\((i-1)/3)"
-            nodes.append(ResourceNode(id:"n\(i)",parentID:parent,title:"Node \(i)",content:i==0 ? .machine(host:"localhost"):.message(role:"assistant",body:""),metrics:Metrics(tokens:i,bytes:Int64(i*8),cpuPercent:Double(i)/10,memoryBytes:i%3==0 ? Int64(i*7):nil,receiveBytesPerSecond:Double(i),sendBytesPerSecond:Double(i*2))))
+            nodes.append(ResourceNode(id:"n\(i)",parentID:parent,title:"Node \(i)",content:i==0 ? .machine(host:"localhost"):.message(role:.assistant,body:""),metrics:Metrics(tokens:i,bytes:Int64(i*8),cpuPercent:Double(i)/10,memoryBytes:i%3==0 ? Int64(i*7):nil,receiveBytesPerSecond:Double(i),sendBytesPerSecond:Double(i*2))))
         }
         let snapshot=WorkspaceSnapshot(nodes:nodes),index=WorkspaceIndex(snapshot)
         for node in nodes {
@@ -46,13 +46,13 @@ struct WorkspaceIndexTests {
     @Test func aliasesAreHiddenFromSettingsWithoutLosingLegacyBindings() throws {
         let registry=try CommandRegistry(definitions:CommandRegistry.catalog,keymap:.init(bindings:["theme.glass":"cmd+ctrl+g"]))
         let visible=registry.definitions.filter{$0.aliasFor==nil}
-        #expect(!visible.contains{$0.id=="theme.glass" || $0.id=="keymap"})
-        #expect(visible.contains{$0.id=="style.glass"} && visible.contains{$0.id=="settings"})
-        #expect(registry.resolve("cmd+ctrl+g",scope:.global)=="theme.glass")
-        #expect(registry.resolve("cmd+alt+k",scope:.global)=="keymap")
-        #expect(CommandFocusPolicy.allows("glass.blur",in:.textInput))
-        #expect(CommandFocusPolicy.allows("glass.opacity.increase",in:.dialog))
-        #expect(!CommandFocusPolicy.allows("remove",in:.textInput))
+        #expect(!visible.contains{$0.id == .themeGlass || $0.id == .keymap})
+        #expect(visible.contains{$0.id == .styleGlass} && visible.contains{$0.id == .settings})
+        #expect(registry.resolve("cmd+ctrl+g",scope:.global) == .themeGlass)
+        #expect(registry.resolve("cmd+alt+k",scope:.global) == .keymap)
+        #expect(CommandFocusPolicy.allows(.glassBlur,in:.textInput))
+        #expect(CommandFocusPolicy.allows(.glassOpacityIncrease,in:.dialog))
+        #expect(!CommandFocusPolicy.allows(.remove,in:.textInput))
     }
     @Test func tintedArtworkFitsWithoutStretching() {
         let frame=Rect(20,30,160,50),fitted=frame.fitting(aspectRatio:4)

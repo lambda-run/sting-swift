@@ -17,7 +17,7 @@ public actor ConnectionVault {
     }
     public struct State: Codable, Sendable, Equatable {
         public var entries:[Entry]=[]
-        public var selected:String="demo"
+        public var selected:String=BuiltinProvider.unconfigured.rawValue
         public var chatGPTModel:String?
         public init() {}
         public mutating func upsert(_ entry:Entry) {

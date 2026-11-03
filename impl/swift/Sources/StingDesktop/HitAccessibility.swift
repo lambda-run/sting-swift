@@ -19,7 +19,7 @@ final class HitAccessibility {
     private var buttons:[String:HitButton]=[:]
     func update(view:NSView,hits:[HitRegion],perform:@escaping @MainActor @Sendable (HitRegion)->Void) {
         guard let window=view.window else { return }
-        let labels=["attach":"Add context","route":"Input mode","approval":"Approval mode","model":"Model connection","send":"Send message","close":"Close composer","closePane":"Close pane","focusPane":"Pane","select":"Resource","window.close":"Close window","choose":"Choose option","choice":"Choose option"]
+        let labels:[HitAction:String]=[.attach:"Add context",.route:"Input mode",.approval:"Approval mode",.model:"Model connection",.send:"Send message",.close:"Close composer",.closePane:"Close pane",.focusPane:"Pane",.select:"Resource",.windowClose:"Close window",.choose:"Choose option",.choice:"Choose option"]
         var active:[String:HitButton]=[:],children:[Any]=view.subviews
         for (index,hit) in hits.enumerated() {
             let id="\(hit.action)|\(hit.value)|\(index)"
@@ -27,7 +27,7 @@ final class HitAccessibility {
             let button=HitButton(frame:frame) { perform(hit) }
             button.setAccessibilityRole(.button)
             button.setAccessibilityEnabled(true)
-            button.setAccessibilityLabel((labels[hit.action] ?? hit.action)+(hit.value.isEmpty ? "":" · "+hit.value))
+            button.setAccessibilityLabel((labels[hit.action] ?? hit.action.rawValue)+(hit.value.isEmpty ? "":" · "+hit.value))
             button.setAccessibilityParent(view)
             button.setAccessibilityFrame(window.convertToScreen(view.convert(NSRect(x:hit.rect.x,y:hit.rect.y,width:hit.rect.width,height:hit.rect.height),to:nil)))
             active[id]=button; children.append(button)

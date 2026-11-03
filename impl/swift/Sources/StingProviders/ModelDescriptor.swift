@@ -22,15 +22,15 @@ public struct ModelDescriptor:Equatable,Sendable {
     }
     public static func decodeCatalog(_ data:Data,endpoint:ProxyEndpoint)throws->[Self] {
         guard let root=try JSONSerialization.jsonObject(with:data) as? [String:Any],
-              let values=(root["models"] ?? root["data"]) as? [[String:Any]] else { throw WorkspaceError.invalid("No model list returned") }
+              let values=(root[ModelField.models.rawValue] ?? root[ModelField.data.rawValue]) as? [[String:Any]] else { throw WorkspaceError.invalid("No model list returned") }
         let models:[Self]=values.compactMap { item in
-            if let visibility=item["visibility"] as? String,visibility != "list" { return nil }
-            guard let id=(item["slug"] ?? item["id"]) as? String else { return nil }
+            if let visibility=item[ModelField.visibility.rawValue] as? String,visibility != "list" { return nil }
+            guard let id=(item[ModelField.slug.rawValue] ?? item[ModelField.id.rawValue]) as? String else { return nil }
             let fallback=documented(id:id,endpoint:endpoint)
-            let releasedAt=timestamp(item["released_at"] ?? item["release_date"] ?? item["created_at"] ?? item["created"])
+            let releasedAt=timestamp(item[ModelField.releasedAt.rawValue] ?? item[ModelField.releaseDate.rawValue] ?? item[ModelField.createdAt.rawValue] ?? item[ModelField.created.rawValue])
             guard endpoint.style != .anthropic else { return Self(id:id,releasedAt:releasedAt) }
-            let levels=item["supported_reasoning_levels"] as? [String] ?? (item["supported_reasoning_levels"] as? [[String:Any]])?.compactMap { $0["effort"] as? String }
-            let tiers=item["supported_service_tiers"] as? [String]
+            let levels=item[ModelField.supportedReasoningLevels.rawValue] as? [String] ?? (item[ModelField.supportedReasoningLevels.rawValue] as? [[String:Any]])?.compactMap { $0[ModelField.effort.rawValue] as? String }
+            let tiers=item[ModelField.supportedServiceTiers.rawValue] as? [String]
             return Self(id:id,efforts:levels.map { $0.compactMap(ReasoningEffort.init(rawValue:)) } ?? fallback.efforts,
                         speeds:tiers.map { $0.compactMap { $0=="default" ? .standard:InferenceSpeed(rawValue:$0) } } ?? fallback.speeds,releasedAt:releasedAt)
         }

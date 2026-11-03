@@ -106,7 +106,7 @@ final class FloatingComposer: NSObject, NSTextViewDelegate {
     private var dropHint:String?
     private var attachmentStatus:String?
     private var popover:ChoicePopover?
-    private var popoverKind:String?
+    private var popoverKind:HitAction?
     private var modelCatalogTask:Task<Void,Never>?
     private var sending=false
     private var draftRevision:UInt64=0
@@ -337,50 +337,50 @@ final class FloatingComposer: NSObject, NSTextViewDelegate {
             let title=store.snapshot.node(id)?.title ?? "Resource"
             list.commands.append(.rounded(rect,7,.raised))
             list.text(title,rect.x+9,rect.y+7,rect.width-34,size:10,ink:dark)
-            list.commands.append(.icon(Rect(rect.x+rect.width-20,rect.y+8,10,10),"close",muted))
-            list.hits.append(HitRegion(Rect(rect.x+rect.width-28,rect.y,28,rect.height),"detach",id))
+            list.commands.append(.icon(Rect(rect.x+rect.width-20,rect.y+8,10,10),.close,muted))
+            list.hits.append(HitRegion(Rect(rect.x+rect.width-28,rect.y,28,rect.height),.detach,id))
         }
-        list.commands.append(.icon(Rect(w-34,11,12,12),"close",muted))
-        list.hits.append(HitRegion(Rect(w-46,0,46,32),"close"))
+        list.commands.append(.icon(Rect(w-34,11,12,12),.close,muted))
+        list.hits.append(HitRegion(Rect(w-46,0,46,32),.close))
         let centerY=h-37.5
-        list.commands.append(.icon(Rect(27,centerY-10,20,20),"add",dark))
-        list.hits.append(HitRegion(Rect(16,centerY-22,44,44),"attach"))
-        list.commands.append(.icon(Rect(77,centerY-9,18,18),route == .shell ? "process":"conversation",muted))
-        list.hits.append(HitRegion(Rect(67,centerY-22,38,44),"route"))
-        list.commands.append(.icon(Rect(117,centerY-8,16,16),store.approvalMode == .ask ? "hand":"shield",muted))
+        list.commands.append(.icon(Rect(27,centerY-10,20,20),.add,dark))
+        list.hits.append(HitRegion(Rect(16,centerY-22,44,44),.attach))
+        list.commands.append(.icon(Rect(77,centerY-9,18,18),route == .shell ? .process:.conversation,muted))
+        list.hits.append(HitRegion(Rect(67,centerY-22,38,44),.route))
+        list.commands.append(.icon(Rect(117,centerY-8,16,16),store.approvalMode == .ask ? .hand:.shield,muted))
         let compact=w<620
         if !compact { list.text(store.approvalMode.title,139,centerY-8,130,size:11,ink:muted) }
-        list.hits.append(HitRegion(Rect(109,centerY-21,compact ? 34:160,42),"approval"))
+        list.hits.append(HitRegion(Rect(109,centerY-21,compact ? 34:160,42),.approval))
         let options=store.inferenceOptions
         let modelLabel=store.connectedModel.isEmpty ? store.selectedProvider:store.connectedModel
         let suffix=[options.effort?.title,options.speed == .fast ? "Fast":nil].compactMap{$0}.joined(separator:" · ")
-        let provider=store.selectedProvider=="demo" ? "Connect model":modelLabel+(suffix.isEmpty ? "":" · "+suffix)
+        let provider=store.selectedProvider==BuiltinProvider.unconfigured.rawValue ? "Connect model":modelLabel+(suffix.isEmpty ? "":" · "+suffix)
         let sendX=w-69,modelWidth=min(compact ? max(90,w-245):210,max(126,Double(provider.count)*7+30))
         let modelX=max(compact ? 151:276,sendX-24-modelWidth)
         list.text(provider,modelX,centerY-9,modelWidth-22,size:13,ink:dark)
-        list.commands.append(.icon(Rect(modelX+modelWidth-17,centerY-5,10,10),"chevronDown",dark))
-        list.hits.append(HitRegion(Rect(modelX-8,centerY-22,modelWidth+16,44),"model"))
+        list.commands.append(.icon(Rect(modelX+modelWidth-17,centerY-5,10,10),.chevronDown,dark))
+        list.hits.append(HitRegion(Rect(modelX-8,centerY-22,modelWidth+16,44),.model))
         list.commands.append(.ellipse(Rect(sendX,centerY-21.5,43,43),.text))
         let isRunning=runningID.flatMap { store.snapshot.node($0) }?.status == .running
         if sending {
             for offset in [-6.0,0,6] { list.commands.append(.ellipse(Rect(sendX+20+offset,centerY-1.5,3,3),.panel)) }
         } else {
-            list.commands.append(.icon(Rect(sendX+10.5,centerY-11,22,22),isRunning ? "stop":"send",.panel))
+            list.commands.append(.icon(Rect(sendX+10.5,centerY-11,22,22),isRunning ? .stop:.send,.panel))
         }
-        if !sending { list.hits.append(HitRegion(Rect(sendX-8,centerY-28,59,56),"send")) }
+        if !sending { list.hits.append(HitRegion(Rect(sendX-8,centerY-28,59,56),.send)) }
         for (i,item) in suggestions.enumerated() {
             let rect=Rect(18,baseHeight-57+Double(i)*27,w-36,26)
             if i==suggestionIndex { list.fill(rect,.selected) }
             list.text("@"+item.title,rect.x+10,rect.y+5,rect.width-135,size:12,ink:dark)
             list.text(item.content.kind.rawValue,rect.x+rect.width-110,rect.y+6,100,size:10,ink:muted)
-            list.hits.append(HitRegion(rect,"mention",String(i)))
+            list.hits.append(HitRegion(rect,.mention,String(i)))
         }
         if let status=sending ? "Starting…":attachmentStatus { list.text(status,28,h-70,w-56,size:10,ink:muted) }
         if let hint=dropHint {
             let target=Rect(12,26,w-24,h-88)
             list.commands.append(.rounded(target,14,.selected))
             list.commands.append(.roundedStroke(target,14,1.5,Ink(0.16,0.57,0.78)))
-            list.commands.append(.icon(Rect(w/2-12,target.y+16,24,24),"add",dark))
+            list.commands.append(.icon(Rect(w/2-12,target.y+16,24,24),.add,dark))
             list.text(hint,32,target.y+49,w-64,size:14,ink:dark)
             list.text("Drop to add context · your draft stays here",32,target.y+73,w-64,size:11,ink:muted)
         }
@@ -429,7 +429,7 @@ final class FloatingComposer: NSObject, NSTextViewDelegate {
     }
     private func escape() {
         if let popover { popover.close(); self.popover=nil; return }
-        if NSApp.isActive,let key=NSApp.keyWindow,key !== hostWindow,key.identifier?.rawValue != "sting.workspace" { key.performClose(nil); return }
+        if NSApp.isActive,let key=NSApp.keyWindow,key !== hostWindow,key.identifier != .stingWorkspace { key.performClose(nil); return }
         if !suggestions.isEmpty { suggestions=[]; mentionRange=nil; store.highlightedID=nil; layoutPanel(); return }
         let active=NSApp.isActive
         hide()
@@ -448,37 +448,37 @@ final class FloatingComposer: NSObject, NSTextViewDelegate {
     private func click(_ point:CGPoint) {
         guard let hit=renderer.frame.hit(x:point.x,y:point.y) else { focusEditor(); return }
         switch hit.action {
-        case "close": hide()
-        case "send":
+        case .close: hide()
+        case .send:
             if let id=runningID,store.snapshot.node(id)?.status == .running { store.send(.cancel(id:id)) }
             else { submit() }
-        case "mention": if let i=Int(hit.value) { acceptMention(i) }
-        case "attach":
+        case .mention: if let i=Int(hit.value) { acceptMention(i) }
+        case .attach:
             let picker=NSOpenPanel(); picker.allowsMultipleSelection=true; picker.canChooseDirectories=true; picker.prompt="Add context"
             if picker.runModal() == .OK { attach(urls:picker.urls,ids:[]) }
-        case "detach": draftRevision &+= 1; attached.removeAll { $0==hit.value }; layoutPanel()
-        case "route","model","approval": showPopover(hit.action,anchor:hit.rect)
+        case .detach: draftRevision &+= 1; attached.removeAll { $0==hit.value }; layoutPanel()
+        case .route,.model,.approval: showPopover(hit.action,anchor:hit.rect)
         default: break
         }
     }
-    private func showPopover(_ kind:String,anchor:Rect,preservingRow:Int?=nil) {
+    private func showPopover(_ kind:HitAction,anchor:Rect,preservingRow:Int?=nil) {
         popover?.close(); popover=nil; popoverKind=kind
-        if kind=="model",modelCatalogTask==nil {
+        if kind == .model,modelCatalogTask==nil {
             modelCatalogTask=Task { [weak self] in
                 guard let self else { return }
                 do {
                     try await self.store.loadModelCatalog()
-                    if self.popoverKind=="model",self.isVisible { self.showPopover("model",anchor:anchor,preservingRow:self.popover?.firstVisibleRow) }
+                    if self.popoverKind == .model,self.isVisible { self.showPopover(.model,anchor:anchor,preservingRow:self.popover?.firstVisibleRow) }
                 } catch { self.attachmentStatus="Couldn’t load models: "+error.localizedDescription; self.draw() }
                 self.modelCatalogTask=nil
             }
         }
         let choices:[PopoverChoice],title:String
         switch kind {
-        case "approval":
+        case .approval:
             title="How should actions be approved?"
             choices=ApprovalMode.allCases.map { PopoverChoice(title:$0.title,detail:$0.detail,selected:$0==store.approvalMode) }
-        case "route":
+        case .route:
             title="Input mode"
             choices=[PopoverChoice(title:"Automatic",detail:"Recognize shell commands and messages",selected:overrideRoute==nil),PopoverChoice(title:"Shell command",detail:"Run in the current working directory",selected:overrideRoute == .shell),PopoverChoice(title:"Message to model",detail:"Send to the connected model",selected:overrideRoute == .model)]
         default:
@@ -487,17 +487,17 @@ final class FloatingComposer: NSObject, NSTextViewDelegate {
         }
         do {
             let model=store.currentModel
-            let controls=kind=="model" ? ModelControls(efforts:model.efforts,speeds:model.speeds,options:store.inferenceOptions):nil
+            let controls=kind == .model ? ModelControls(efforts:model.efforts,speeds:model.speeds,options:store.inferenceOptions):nil
             popover=try ChoicePopover(title:title,choices:choices,initialRow:preservingRow,controls:controls,controlsChanged:{ [weak self] options in self?.store.setInferenceOptions(options) },choose:{ [weak self] index in
                 guard let self else { return }
-                if kind=="approval" { self.store.approvalMode=ApprovalMode.allCases[index] }
-                else if kind=="route" { self.overrideRoute=index==0 ? nil:(index==1 ? .shell:.model) }
+                if kind == .approval { self.store.approvalMode=ApprovalMode.allCases[index] }
+                else if kind == .route { self.overrideRoute=index==0 ? nil:(index==1 ? .shell:.model) }
                 else if index<self.store.availableModels.count { self.store.selectInferenceModel(self.store.availableModels[index].id) }
                 else {
                     let others=self.store.connectedProviders.filter { $0 != self.store.selectedProvider }
                     let providerIndex=index-self.store.availableModels.count
                     if providerIndex<others.count { self.store.selectProvider(others[providerIndex]) }
-                    else { self.hide(); self.store.perform("proxies") }
+                    else { self.hide(); self.store.perform(.proxies) }
                 }
                 self.draw()
             },dismissed:{ [weak self] in
@@ -542,7 +542,7 @@ final class FloatingComposer: NSObject, NSTextViewDelegate {
         if selectedRoute == .model,let parent { references.insert(parent) }
         if selectedRoute == .model,let shellContextID { references.insert(shellContextID) }
         let inferenceOptions=store.inferenceOptions
-        if selectedRoute == .model && provider=="demo" { store.perform("proxies"); return }
+        if selectedRoute == .model && provider==BuiltinProvider.unconfigured.rawValue { store.perform(.proxies); return }
         let location=self.location,directory=location.directory
         let submittedRevision=draftRevision
         sending=true; draw()
@@ -555,7 +555,7 @@ final class FloatingComposer: NSObject, NSTextViewDelegate {
                 else { destination=try await store.orchestratorID() }
                 let command:WorkspaceCommand = selectedRoute == .shell
                     ? .shell(parentID:destination,command:text.hasPrefix("!") ? String(text.dropFirst()):text,directory:directory,executionTargetID:location.targetID)
-                    : .send(parentID:destination,text:text,providerID:provider=="demo" ? nil:provider,contextIDs:Array(references),options:inferenceOptions)
+                    : .send(parentID:destination,text:text,providerID:provider==BuiltinProvider.unconfigured.rawValue ? nil:provider,contextIDs:Array(references),options:inferenceOptions)
                 let id=try await store.execute(command)
                 if let id {
                     runningID=id; store.selectedID=id

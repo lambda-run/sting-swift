@@ -7,11 +7,11 @@ import StingProviders
 struct ConversationTests {
     @Test func canonicalDocumentPreservesBranchesAndNestedChats() throws {
         let root=ResourceNode(id:"chat",title:"Root chat",content:.conversation)
-        let user=ResourceNode(id:"u",parentID:"chat",title:"Question",content:.message(role:"user",body:"Hello"))
-        let a=ResourceNode(id:"a",parentID:"u",title:"Answer",content:.message(role:"assistant",body:"Hi"))
-        let sibling=ResourceNode(id:"b",parentID:"u",title:"Alternative",content:.message(role:"assistant",body:"Other"))
+        let user=ResourceNode(id:"u",parentID:"chat",title:"Question",content:.message(role:.user,body:"Hello"))
+        let a=ResourceNode(id:"a",parentID:"u",title:"Answer",content:.message(role:.assistant,body:"Hi"))
+        let sibling=ResourceNode(id:"b",parentID:"u",title:"Alternative",content:.message(role:.assistant,body:"Other"))
         let sub=ResourceNode(id:"sub",parentID:"a",title:"Sub chat",content:.conversation)
-        let nested=ResourceNode(id:"n",parentID:"sub",title:"Nested",content:.message(role:"user",body:"Different thread"))
+        let nested=ResourceNode(id:"n",parentID:"sub",title:"Nested",content:.message(role:.user,body:"Different thread"))
         let snapshot=WorkspaceSnapshot(nodes:[root,user,a,sibling,sub,nested])
         let doc=ConversationDocument.make(root:root,snapshot:snapshot)
         #expect(doc.branch(endingAt:"a").map(\.id)==["u","a"])
@@ -35,7 +35,7 @@ struct ConversationTests {
         #expect(doc.messages.map(\.text)==["Saved locally"])
     }
     @Test func apiTranslationsKeepSystemInstructionsOutOfClaudeTurns() throws {
-        let turns=[ChatTurn(role:"system",content:"Be precise"),ChatTurn(role:"user",content:"Hi"),ChatTurn(role:"user",content:"Context")]
+        let turns=[ChatTurn(role:.system,content:"Be precise"),ChatTurn(role:.user,content:"Hi"),ChatTurn(role:.user,content:"Context")]
         let claude=try JSONSerialization.jsonObject(with:ModelRequestBody.encode(turns,model:"model",style:.anthropic)) as! [String:Any]
         #expect(claude["system"] as? String=="Be precise")
         let messages=try #require(claude["messages"] as? [[String:Any]])

@@ -28,7 +28,7 @@ struct NotificationAndVisibilityTests {
     }
     @Test func inboxBoundsHistoryAndPreservesNewest() {
         var inbox=NotificationInbox()
-        for i in 0..<150 { inbox.record(key:String(i),kind:.error,title:String(repeating:"x",count:200),detail:String(repeating:"a",count:3000)) }
+        for i in 0..<150 { inbox.record(key:NoticeKey(rawValue:String(i)),kind:.error,title:String(repeating:"x",count:200),detail:String(repeating:"a",count:3000)) }
         #expect(inbox.notices.count==100 && inbox.notices.first?.key=="149")
         #expect(inbox.notices.last?.key=="50")
         #expect(inbox.notices.first?.title.count==160 && inbox.notices.first?.detail.count==2048)
@@ -53,8 +53,8 @@ struct NotificationAndVisibilityTests {
         #expect(inbox.notices.first?.resolved==true)
     }
     @Test func observedCompletionAndToolAuditsDoNotCreateUnreadNoise() {
-        let parent=ResourceNode(id:"answer",title:"Model",content:.message(role:"assistant",body:""),status:.running)
-        var tool=ResourceNode(id:"tool",parentID:"answer",title:"Read",content:.message(role:"tool",body:""),status:.running)
+        let parent=ResourceNode(id:"answer",title:"Model",content:.message(role:.assistant,body:""),status:.running)
+        var tool=ResourceNode(id:"tool",parentID:"answer",title:"Read",content:.message(role:.tool,body:""),status:.running)
         tool.actionCall=ActionCall(id:"t",name:"resource_read",arguments:[:])
         var complete=parent; complete.status = .complete
         var completeTool=tool; completeTool.status = .complete
@@ -69,7 +69,7 @@ struct NotificationAndVisibilityTests {
             if case .wordmark(_,let text,let ink)=command { return (text,ink) }; return nil
         }.first)
         #expect(brand.0=="STING (3)" && brand.1==state.attentionInk)
-        #expect(list.hits.contains { $0.action=="notifications" })
+        #expect(list.hits.contains { $0.action == .notifications })
         state.unreadCount=0; state.avatarState = .normal
         let normal=WorkspaceLayout().draw(snapshot:WorkspaceSnapshot(),state:state,width:1100,height:700,frames:[:])
         #expect(normal.commands.contains { if case .wordmark(_,let text,let ink)=$0 { return text=="STING" && ink == .text }; return false })

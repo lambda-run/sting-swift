@@ -28,10 +28,30 @@ A resource's containment parent, a shell's execution machine and the selected pa
 ## Remaining debt, in order
 
 1. `MetalWorkspaceView`, `WorkspaceStore`, `WorkspaceEngine` and `FloatingComposer` still coordinate many features. Extract focus/session presentation, notification/approval coordination and resource discovery into focused collaborators as those areas change. A whole-file rewrite during bug fixes would increase risk.
-2. Existing UI hit actions and legacy command IDs still include string dispatch. The new canonical identifiers cover built-in AI tools, notification actions and resizing. Next, migrate existing workspace command IDs without changing saved keymaps; do not create a global bag of unrelated constants.
+2. External identifiers remain open: resource IDs, user-defined command/tool/provider names, model IDs, paths and opaque provider payloads. Keep conversion at their owning boundary; use the typed vocabularies below for internal decisions.
 3. Source highlighting still scans earlier lines to reconstruct multiline-comment state. Cache lexical checkpoints for very large editable source files. Markdown layout also needs prepared runs and better inline formatting; the command-output fix does not claim to solve that.
 4. The desktop still rebuilds some projections on snapshots. Large live histories need incremental invalidation and a measured end-to-end budget, beyond the cached rendering measurements.
 5. The daemon currently follows the app lifetime. Persistent remote supervision, reconnect and PTY terminal interaction remain unfinished.
 6. Native TCC permission dialogs, real microphone timing and physical input need live validation; passing pure selection tests does not prove those OS interactions.
 
 No third-party package dependencies were introduced. Tests here protect resource identity, destructive selection, permission/error behavior and bounded render work. They should not grow by duplicating every UI label.
+
+## Typed-identity audit — November 3
+
+Searched all Swift app modules, tests and native development tools for role comparisons, command dispatch, hit actions, settings keys, provider formats, stream events, icon names and UI-label-driven routing. Updated callers together with their owning types.
+
+| Owner | Vocabulary | Reason |
+| --- | --- | --- |
+| Protocol | `MessageRole`, `ProviderFormat`, `WireErrorCode` | Stored messages, model requests and daemon replies share a checked vocabulary. |
+| Protocol | `CommandID` | Built-ins use named members; extensions can supply new IDs. Existing JSON keymaps retain string keys. |
+| Protocol | `MachineAddress`, `NoticeKey` | Local/remote classification and approval matching no longer depend on scattered sentinel/prefix strings. Both encode as their existing strings. |
+| Protocol | `PreferenceKey`, `KeyModifier`, `NamedKey`, `ActionField` | Preferences, shortcut parsing and built-in action schemas have one owning vocabulary. Printable keys and extension fields remain open. |
+| Providers | `ConnectionPreset`, `ModelField`, stream/item/stop enums | Connection routing is independent of labels. Provider-specific names are translated at the JSON boundary. |
+| Render | `HitAction`, `IconName`, `ActionPresentation.Status` | Drawing and input agree on semantic identities; status styling does not compare display text. |
+| Render/Desktop | typed theme/view mappings and interface identifiers | Removed prefix slicing for theme/view dispatch and repeated window identifiers. |
+
+Removed an unused `submit(text, mode: String, ...)` route and unused string filter state instead of maintaining parallel APIs. Public provider continuation data remains opaque: unknown fields and item types are retained for round-trip requests. Closed enums reject unsupported internal values rather than silently selecting a default.
+
+Literals that intentionally remain: interface copy; registered shortcut strings (the editable keymap grammar); file extensions and shell syntax; URLs, HTTP/OAuth fields, system symbol/selector names and fixed protocol version markers at adapter boundaries; legacy migration sentinels. These are data or external contracts, not interchangeable internal roles. A new provider or action must not require adding its user-defined name to a closed enum.
+
+Validation: 171 tests in 31 suites pass, including existing JSON decoding, custom command IDs, unknown provider continuation fields, persistent credentials, local callbacks and Trash/undo. Native selection/copy/drop and button-alignment checks pass. The packaged daemon passed allow/deny/cancel tool loops for Responses, Chat Completions and Anthropic Messages against local fixture servers. The signed app was rebuilt; this refactor does not substitute for a live-account or physical-keyboard walkthrough.

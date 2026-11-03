@@ -22,7 +22,7 @@ struct ActionTests {
         #expect(!result.isError)
         let removed=await engine.snapshot()
         #expect(removed.node(machine) != nil && ids.allSatisfy{removed.node($0)==nil})
-        var activity=ResourceNode(title:"Removed",content:.message(role:"tool",body:""))
+        var activity=ResourceNode(title:"Removed",content:.message(role:.tool,body:""))
         activity.actionCall=call; activity.actionResult=result
         let receipt=ActionPresentation(node:activity,snapshot:removed)
         #expect(receipt.summary=="8 saved items removed" && receipt.rows.count==8)
@@ -41,7 +41,7 @@ struct ActionTests {
         let group=try #require(await engine.send(.create(parentID:workspace,title:"Files inside",content:.folder)))
         _=try await engine.send(.create(parentID:group,title:"Disk file",content:.artifact(path:"/tmp/do-not-touch")))
         let outside=try #require(await engine.send(.create(parentID:nil,title:"Other workspace",content:.workspace)))
-        let owner=try #require(await engine.send(.create(parentID:workspace,title:"Current request",content:.message(role:"assistant",body:""))))
+        let owner=try #require(await engine.send(.create(parentID:workspace,title:"Current request",content:.message(role:.assistant,body:""))))
         let running=try #require(await engine.send(.shell(parentID:workspace,command:nil,directory:"/tmp")))
         let registry=try await engine.actionRegistry(authorize:{_,_,_ in await approvals.approve()})
         let context=ActionContext(workspaceID:workspace,origin:.model,ownerID:owner)

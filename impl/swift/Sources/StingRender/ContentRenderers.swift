@@ -131,7 +131,7 @@ public struct RendererRegistry: Sendable {
             else { SourceTextRenderer().draw(text:body,path:path,in:rect,scroll:scroll,into:&list) }
         case .message(let role,let body):
             if !snapshot.children(of:node.id).isEmpty { ConversationRenderer().draw(node:node,snapshot:snapshot,in:rect,scroll:scroll,includeRoot:true,into:&list) }
-            else { MarkdownRenderer().draw(markdown:"### \(role.capitalized)\n\n\(body)\n\n\(node.output)",in:rect,scroll:scroll,into:&list) }
+            else { MarkdownRenderer().draw(markdown:"### \(role.title)\n\n\(body)\n\n\(node.output)",in:rect,scroll:scroll,into:&list) }
         case .note:
             MarkdownRenderer().draw(node:node,snapshot:snapshot,in:rect,scroll:scroll,into:&list)
         case .conversation, .agent:

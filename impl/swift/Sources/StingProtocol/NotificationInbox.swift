@@ -3,7 +3,7 @@ import Foundation
 public struct WorkspaceNotice:Codable,Equatable,Identifiable,Sendable {
     public enum Kind:String,Codable,Sendable { case finished,failed,approval,connection,error }
     public let id:String
-    public let key:String
+    public let key:NoticeKey
     public let kind:Kind
     public let title:String
     public let detail:String
@@ -18,7 +18,7 @@ public struct NotificationInbox:Codable,Equatable,Sendable {
     public private(set) var notices:[WorkspaceNotice]=[]
     public var unreadCount:Int { notices.filter { !$0.read }.count }
     public init() {}
-    @discardableResult public mutating func record(key:String,kind:WorkspaceNotice.Kind,title:String,detail:String="",resourceID:String?=nil,read:Bool=false,at now:Date=Date())->String {
+    @discardableResult public mutating func record(key:NoticeKey,kind:WorkspaceNotice.Kind,title:String,detail:String="",resourceID:String?=nil,read:Bool=false,at now:Date=Date())->String {
         if let existing=notices.first(where:{$0.key==key}) { return existing.id }
         var notice=WorkspaceNotice(id:UUID().uuidString,key:key,kind:kind,title:String(title.prefix(160)),detail:String(detail.prefix(2048)),resourceID:resourceID,createdAt:now)
         notice.read=read
@@ -31,7 +31,7 @@ public struct NotificationInbox:Codable,Equatable,Sendable {
     public mutating func dismiss(_ ids:Set<String>) { notices.removeAll { ids.contains($0.id) } }
     public mutating func markResourceRead(_ id:String) { for i in notices.indices where notices[i].resourceID==id && notices[i].kind != .approval { notices[i].read=true } }
     public mutating func markAllRead() { for i in notices.indices { notices[i].read=true } }
-    public mutating func resolve(key:String) {
+    public mutating func resolve(key:NoticeKey) {
         if let i=notices.firstIndex(where:{$0.key==key}) { notices[i].resolved=true; notices[i].read=true }
     }
     public mutating func dismiss(_ id:String) { notices.removeAll { $0.id==id } }
@@ -39,19 +39,19 @@ public struct NotificationInbox:Codable,Equatable,Sendable {
         let running=Set(old.nodes.lazy.filter{$0.status == .running}.map(\.id))
         for node in new.nodes where node.actionCall==nil && [.complete,.failed,.cancelled].contains(node.status) && running.contains(node.id) {
             let relevant:Bool
-            switch node.content { case .process:relevant=true; case .message(let role,_):relevant=role=="assistant"; default:relevant=false }
+            switch node.content { case .process:relevant=true; case .message(let role,_):relevant=role == .assistant; default:relevant=false }
             guard relevant,node.status != .cancelled else { continue }
-            record(key:"operation:\(node.id):\(node.status.rawValue)",kind:node.status == .failed ? .failed:.finished,
+            record(key:.operation(node.id,status:node.status),kind:node.status == .failed ? .failed:.finished,
                    title:node.status == .failed ? "Failed: \(node.title)":"Finished: \(node.title)",
                    detail:node.status == .failed ? node.output:"Ready to view",resourceID:node.id,read:node.id==viewedResourceID,at:now)
         }
         for request in new.hostRequests ?? [] {
             if case .approval(let spec,_,_)=request.kind {
-                record(key:"approval:\(request.id)",kind:.approval,title:"Approval requested",detail:spec.description,resourceID:request.operationID,at:now)
+                record(key:.approval(request.id),kind:.approval,title:"Approval requested",detail:spec.description,resourceID:request.operationID,at:now)
             }
         }
-        let pending=Set((new.hostRequests ?? []).map { "approval:"+$0.id })
-        for notice in notices where notice.kind == .approval && !notice.resolved && notice.key.hasPrefix("approval:") && !pending.contains(notice.key) {
+        let pending=Set((new.hostRequests ?? []).map { NoticeKey.approval($0.id) })
+        for notice in notices where notice.kind == .approval && !notice.resolved && notice.key.isHostApproval && !pending.contains(notice.key) {
             resolve(key:notice.key)
         }
     }

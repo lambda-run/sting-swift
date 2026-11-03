@@ -49,10 +49,12 @@ public enum MetricColumn: String, Codable, CaseIterable, Sendable {
     }
 }
 public struct ViewIntent: Codable, Sendable {
-    public let action:String
-    public let scope:String
+    public enum Action:String,Codable,Sendable { case setColumns = "set_columns" }
+    public enum Scope:String,Codable,Sendable { case selected }
+    public let action:Action
+    public let scope:Scope
     public let columns:[MetricColumn]
-    public init(columns:[MetricColumn]) { action="set_columns"; scope="selected"; self.columns=columns }
+    public init(columns:[MetricColumn]) { action = .setColumns; scope = .selected; self.columns=columns }
     public static func parse(_ text:String)->ViewIntent? {
         let text=text.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
         guard text.hasPrefix("show ") || text.hasPrefix("columns ") else { return nil }
@@ -64,7 +66,7 @@ public struct ViewIntent: Codable, Sendable {
         return columns.isEmpty ? nil:ViewIntent(columns:columns)
     }
     public func validate() throws {
-        guard action=="set_columns",scope=="selected",!columns.isEmpty,columns.count<=13,Set(columns).count==columns.count else {
+        guard action == .setColumns,scope == .selected,!columns.isEmpty,columns.count<=13,Set(columns).count==columns.count else {
             throw WorkspaceError.invalid("Invalid view intent")
         }
     }

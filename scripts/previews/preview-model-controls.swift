@@ -18,7 +18,7 @@ import StingRender
             frame.text("Model",20,12,width-60,size:12,ink:.muted)
             controls.draw(width:width,into:&frame)
             frame.text("gpt-6.1-sol",20,controls.height+17,width-60,size:13)
-            frame.commands.append(.icon(Rect(width-34,controls.height+17,14,14),"check",.text))
+            frame.commands.append(.icon(Rect(width-34,controls.height+17,14,14),.check,.text))
             renderer.frame=frame
             let image=try renderer.image(size:CGSize(width:width,height:height),scale:2)
             let output=directory.appendingPathComponent("sting-model-controls-\(theme.rawValue).png")

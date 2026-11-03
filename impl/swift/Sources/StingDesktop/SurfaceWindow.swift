@@ -40,7 +40,7 @@ final class SurfaceCanvas:MTKView {
             guard let self,let compose=self.compose else { return }
             self.renderer.frame=compose(self.bounds.width,self.bounds.height)
             self.accessibilityHits.update(view:self,hits:self.renderer.frame.hits) { [weak self] hit in
-                if hit.action=="window.close" { self?.window?.performClose(nil) } else { self?.action?(hit) }
+                if hit.action == .windowClose { self?.window?.performClose(nil) } else { self?.action?(hit) }
             }
         }
     }
@@ -50,7 +50,7 @@ final class SurfaceCanvas:MTKView {
         if mouseAction?(event,renderer.frame.hit(x:point.x,y:point.y))==true { return }
         if pointerAction?(point)==true { return }
         if let hit=renderer.frame.hit(x:point.x,y:point.y) {
-            if hit.action=="window.close" { window?.performClose(nil) }
+            if hit.action == .windowClose { window?.performClose(nil) }
             else { action?(hit) }
         } else if point.y<44 { window?.performDrag(with:event) }
     }
@@ -93,8 +93,8 @@ class SurfaceWindowController:NSWindowController,NSWindowDelegate {
             list.fill(Rect(0,0,width,height),.background)
             list.fill(Rect(0,0,width,44),.panel)
             list.text(self.surfaceTitle,20,14,width-84,size:13)
-            list.commands.append(.icon(Rect(width-35,14,14,14),"close",.text))
-            list.hits.append(HitRegion(Rect(width-48,4,42,36),"window.close"))
+            list.commands.append(.icon(Rect(width-35,14,14,14),.close,.text))
+            list.hits.append(HitRegion(Rect(width-48,4,42,36),.windowClose))
             self.render(&list,width:width,height:height)
             return list
         }
@@ -109,7 +109,7 @@ class SurfaceWindowController:NSWindowController,NSWindowDelegate {
     func invalidate() { surface.needsDisplay=true }
     func windowWillClose(_ notification:Notification) { didClose?() }
     override func showWindow(_ sender:Any?) { super.showWindow(sender); window?.makeKeyAndOrderFront(sender); invalidate() }
-    func button(_ list:inout DisplayList,_ rect:Rect,_ title:String,_ action:String,primary:Bool=false,enabled:Bool=true) {
+    func button(_ list:inout DisplayList,_ rect:Rect,_ title:String,_ action:HitAction,primary:Bool=false,enabled:Bool=true) {
         list.commands.append(.rounded(rect,8,primary ? .selected:.raised))
         list.commands.append(.centerText(rect.inset(6),title,12,!enabled ? .muted:(primary ? .accent:.text),false))
         if enabled { list.hits.append(HitRegion(rect,action)) }

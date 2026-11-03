@@ -8,12 +8,12 @@ final class KeyboardSettingsController:SurfaceWindowController,NSTextFieldDelega
     private let searchField=NSTextField()
     private let bindingField=NSTextField()
     private var draft:KeymapDocument
-    private var selectedID:String?
+    private var selectedID:CommandID?
     private var offset=0.0
     private var status="Select a shortcut to remap it. Counts and sequences work in normal mode."
     private var jsonWindow:JSONSettingsWindow?
     private var rows:[CommandDefinition] {
-        store.commandRegistry.definitions.filter { $0.aliasFor==nil && (searchField.stringValue.isEmpty || ($0.title+" "+$0.id).localizedCaseInsensitiveContains(searchField.stringValue)) }
+        store.commandRegistry.definitions.filter { $0.aliasFor==nil && (searchField.stringValue.isEmpty || ($0.title+" "+$0.id.rawValue).localizedCaseInsensitiveContains(searchField.stringValue)) }
     }
     init(store:WorkspaceStore) throws {
         self.store=store; draft=store.commandRegistry.keymap
@@ -43,31 +43,31 @@ final class KeyboardSettingsController:SurfaceWindowController,NSTextFieldDelega
             if row.id==selectedID,y>=area.y,y+30<=area.y+area.height {
                 bindingField.frame=NSRect(x:width-136,y:y+5,width:112,height:22)
                 bindingField.isHidden=false
-            } else { list.text(draft.bindings[row.id] ?? store.commandRegistry.binding(for:row.id) ?? "",width-132,y+8,110,size:11,ink:.accent,mono:true) }
-            list.hits.append(HitRegion(rect,"select",row.id))
+            } else { list.text(draft.bindings[row.id.rawValue] ?? store.commandRegistry.binding(for:row.id) ?? "",width-132,y+8,110,size:11,ink:.accent,mono:true) }
+            list.hits.append(HitRegion(rect,.select,row.id.rawValue))
         }
         list.commands.append(.unclip)
         list.text(status,24,height-84,width-48,size:10,ink:.muted)
-        button(&list,Rect(24,height-53,128,33),"Advanced JSON","json")
-        button(&list,Rect(165,height-53,126,33),"Reset selected","reset")
-        button(&list,Rect(width-270,height-53,126,33),"Connections…","connections")
-        button(&list,Rect(width-132,height-53,108,33),"Apply","apply",primary:true)
+        button(&list,Rect(24,height-53,128,33),"Advanced JSON",.json)
+        button(&list,Rect(165,height-53,126,33),"Reset selected",.reset)
+        button(&list,Rect(width-270,height-53,126,33),"Connections…",.connections)
+        button(&list,Rect(width-132,height-53,108,33),"Apply",.apply,primary:true)
     }
     override func handle(_ hit:HitRegion) {
         switch hit.action {
-        case "select":
-            selectedID=hit.value
-            bindingField.stringValue=draft.bindings[hit.value] ?? store.commandRegistry.binding(for:hit.value) ?? ""
+        case .select:
+            selectedID=CommandID(rawValue:hit.value)
+            bindingField.stringValue=draft.bindings[hit.value] ?? store.commandRegistry.binding(for:CommandID(rawValue:hit.value)) ?? ""
             window?.makeFirstResponder(bindingField); bindingField.selectText(nil)
-        case "reset":
+        case .reset:
             if let selectedID {
-                draft.bindings.removeValue(forKey:selectedID)
+                draft.bindings.removeValue(forKey:selectedID.rawValue)
                 bindingField.stringValue=(try? store.commandRegistry.applying(draft).binding(for:selectedID)) ?? ""
                 status="Default restored. Apply to save."
             }
-        case "connections": store.perform("proxies")
-        case "apply": apply()
-        case "json":
+        case .connections: store.perform(.proxies)
+        case .apply: apply()
+        case .json:
             do {
                 let encoder=JSONEncoder(); encoder.outputFormatting=[.prettyPrinted,.sortedKeys]
                 jsonWindow=try JSONSettingsWindow(text:String(decoding:encoder.encode(draft),as:UTF8.self)) { [weak self] text in
@@ -82,7 +82,7 @@ final class KeyboardSettingsController:SurfaceWindowController,NSTextFieldDelega
     override func scroll(_ delta:Double) { offset=min(max(0,Double(rows.count)*31-(surface.bounds.height-235)),max(0,offset+delta)) }
     func controlTextDidChange(_ notification:Notification) {
         if notification.object as AnyObject? === searchField { offset=0; selectedID=nil }
-        else if let selectedID { draft.bindings[selectedID]=bindingField.stringValue; status="Changes pending. Apply to validate and save." }
+        else if let selectedID { draft.bindings[selectedID.rawValue]=bindingField.stringValue; status="Changes pending. Apply to validate and save." }
         invalidate()
     }
     private func apply() {
@@ -114,10 +114,10 @@ private final class JSONSettingsWindow:SurfaceWindowController {
         scrollView.frame=NSRect(x:20,y:60,width:width-40,height:height-132)
         editor.frame.size.width=scrollView.contentSize.width
         list.text(error,22,height-58,width-200,size:10,ink:.muted)
-        button(&list,Rect(width-162,height-56,140,35),"Use changes","use",primary:true)
+        button(&list,Rect(width-162,height-56,140,35),"Use changes",.use,primary:true)
     }
     override func handle(_ hit:HitRegion) {
-        guard hit.action=="use" else { return }
+        guard hit.action == .use else { return }
         do { try onUse(editor.string); close() }
         catch { self.error=error.localizedDescription; invalidate() }
     }

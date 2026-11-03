@@ -64,46 +64,46 @@ public extension WorkspaceEngine {
     func actionRegistry(authorize:@escaping ActionRegistry.Authorizer={ spec,_,_ in spec.effect == .read }) async throws -> ActionRegistry {
         let registry=ActionRegistry(authorize:authorize)
         let scope:ActionRegistry.Preflight={ args,context in
-            guard let id=args["resourceID"]?.string else { throw WorkspaceError.invalid("Missing resource ID") }
+            guard let id=args[ActionField.resourceID.rawValue]?.string else { throw WorkspaceError.invalid("Missing resource ID") }
             _=try await self.scopedResource(id,workspace:context.workspaceID)
             if let owner=context.ownerID { _=try await self.scopedResource(owner,workspace:context.workspaceID) }
         }
-        try await registry.register(ActionSpec(name:BuiltinAction.resourceRead.rawValue,description:"Read one resource within the active workspace.",effect:.read,fields:["resourceID":.string]),validate:scope) { args,context in
-            let node=try await self.scopedResource(args["resourceID"]!.string!,workspace:context.workspaceID)
+        try await registry.register(ActionSpec(name:BuiltinAction.resourceRead.rawValue,description:"Read one resource within the active workspace.",effect:.read,fields:[ActionField.resourceID.rawValue:.string]),validate:scope) { args,context in
+            let node=try await self.scopedResource(args[ActionField.resourceID.rawValue]!.string!,workspace:context.workspaceID)
             let text=try await self.openDocument(node.id)?.originalText ?? node.content.text
-            return .object(["id":.string(node.id),"title":.string(node.title),"content":.string(String(text.prefix(32_768))),"truncated":.bool(text.count>32_768),"output":.string(String(node.output.prefix(32_768))),"status":.string(node.status.rawValue)])
+            return .object([ActionField.id.rawValue:.string(node.id),ActionField.title.rawValue:.string(node.title),ActionField.content.rawValue:.string(String(text.prefix(32_768))),ActionField.truncated.rawValue:.bool(text.count>32_768),ActionField.output.rawValue:.string(String(node.output.prefix(32_768))),ActionField.status.rawValue:.string(node.status.rawValue)])
         }
-        try await registry.register(ActionSpec(name:BuiltinAction.resourceRename.rawValue,description:"Rename a resource without moving or editing its file.",effect:.workspaceWrite,commandID:"rename",fields:["resourceID":.string,"title":.string]),validate:scope) { args,context in
-            let node=try await self.scopedResource(args["resourceID"]!.string!,workspace:context.workspaceID)
-            _=try await self.send(.rename(id:node.id,title:args["title"]!.string!))
-            return .object(["renamed":.string(node.id)])
+        try await registry.register(ActionSpec(name:BuiltinAction.resourceRename.rawValue,description:"Rename a resource without moving or editing its file.",effect:.workspaceWrite,commandID:.rename,fields:[ActionField.resourceID.rawValue:.string,ActionField.title.rawValue:.string]),validate:scope) { args,context in
+            let node=try await self.scopedResource(args[ActionField.resourceID.rawValue]!.string!,workspace:context.workspaceID)
+            _=try await self.send(.rename(id:node.id,title:args[ActionField.title.rawValue]!.string!))
+            return .object([ActionField.renamed.rawValue:.string(node.id)])
         }
-        try await registry.register(ActionSpec(name:BuiltinAction.resourceRemove.rawValue,description:"Remove saved chats, notes, or completed command history by exact resource IDs obtained from resource_list. Submit the whole selection in one call for one undo. Rejects files, machines, workspaces, running work, and the current conversation branch. Returns the actual removed items; undo is available in Sting.",effect:.workspaceWrite,commandID:"remove",fields:["resourceIDs":.stringArray]),validate:{ args,context in
+        try await registry.register(ActionSpec(name:BuiltinAction.resourceRemove.rawValue,description:"Remove saved chats, notes, or completed command history by exact resource IDs obtained from resource_list. Submit the whole selection in one call for one undo. Rejects files, machines, workspaces, running work, and the current conversation branch. Returns the actual removed items; undo is available in Sting.",effect:.workspaceWrite,commandID:.remove,fields:[ActionField.resourceIDs.rawValue:.stringArray]),validate:{ args,context in
             _=try await self.removalPlan(args,context:context)
         }) { args,context in
             try await self.removeSavedResources(args,context:context)
         }
-        try await registry.register(ActionSpec(name:BuiltinAction.fileEdit.rawValue,description:"Replace a text file after checking its original contents. Requires approval and supports undo.",effect:.fileWrite,commandID:"save",fields:["resourceID":.string,"originalText":.string,"replacement":.string]),validate:scope) { args,context in
-            let node=try await self.scopedResource(args["resourceID"]!.string!,workspace:context.workspaceID)
-            guard let document=try await self.openDocument(node.id),document.originalText==args["originalText"]!.string! else { throw WorkspaceError.invalid("The file changed; read it again before editing.") }
-            _=try await self.saveDocument(document,text:args["replacement"]!.string!)
-            return .object(["saved":.string(node.id)])
+        try await registry.register(ActionSpec(name:BuiltinAction.fileEdit.rawValue,description:"Replace a text file after checking its original contents. Requires approval and supports undo.",effect:.fileWrite,commandID:.save,fields:[ActionField.resourceID.rawValue:.string,ActionField.originalText.rawValue:.string,ActionField.replacement.rawValue:.string]),validate:scope) { args,context in
+            let node=try await self.scopedResource(args[ActionField.resourceID.rawValue]!.string!,workspace:context.workspaceID)
+            guard let document=try await self.openDocument(node.id),document.originalText==args[ActionField.originalText.rawValue]!.string! else { throw WorkspaceError.invalid("The file changed; read it again before editing.") }
+            _=try await self.saveDocument(document,text:args[ActionField.replacement.rawValue]!.string!)
+            return .object([ActionField.saved.rawValue:.string(node.id)])
         }
-        try await registry.register(ActionSpec(name:BuiltinAction.sshConnect.rawValue,description:"Start a real SSH check against a configured machine. Returns an operation ID; read its status to confirm completion.",effect:.network,commandID:"connect",fields:["resourceID":.string]),validate:scope) { args,context in
-            let node=try await self.scopedResource(args["resourceID"]!.string!,workspace:context.workspaceID)
-            guard case .machine(let host)=node.content,host != "localhost" else { throw WorkspaceError.invalid("Select an SSH machine first.") }
+        try await registry.register(ActionSpec(name:BuiltinAction.sshConnect.rawValue,description:"Start a real SSH check against a configured machine. Returns an operation ID; read its status to confirm completion.",effect:.network,commandID:.connect,fields:[ActionField.resourceID.rawValue:.string]),validate:scope) { args,context in
+            let node=try await self.scopedResource(args[ActionField.resourceID.rawValue]!.string!,workspace:context.workspaceID)
+            guard case .machine(let host)=node.content,!host.isLocal else { throw WorkspaceError.invalid("Select an SSH machine first.") }
             let id=try await self.send(.run(parentID:context.ownerID ?? node.id,command:"printf 'Connected to '; hostname; uname -s",directory:".",executionTargetID:node.id))
-            return .object(["operationID":.string(id ?? ""),"status":.string("started")])
+            return .object([ActionField.operationID.rawValue:.string(id ?? ""),ActionField.status.rawValue:.string("started")])
         }
-        try await registry.register(ActionSpec(name:BuiltinAction.resourceList.rawValue,description:"List immediate children of a resource in the active workspace.",effect:.read,fields:["resourceID":.string]),validate:scope) { args,context in
-            let node=try await self.scopedResource(args["resourceID"]!.string!,workspace:context.workspaceID)
+        try await registry.register(ActionSpec(name:BuiltinAction.resourceList.rawValue,description:"List immediate children of a resource in the active workspace.",effect:.read,fields:[ActionField.resourceID.rawValue:.string]),validate:scope) { args,context in
+            let node=try await self.scopedResource(args[ActionField.resourceID.rawValue]!.string!,workspace:context.workspaceID)
             let children=await self.snapshot().children(of:node.id)
-            return .object(["children":.array(children.prefix(300).map { .object(["id":.string($0.id),"title":.string($0.title),"kind":.string($0.content.kind.rawValue),"status":.string($0.status.rawValue)]) }),"truncated":.bool(children.count>300)])
+            return .object([ActionField.children.rawValue:.array(children.prefix(300).map { .object([ActionField.id.rawValue:.string($0.id),ActionField.title.rawValue:.string($0.title),ActionField.kind.rawValue:.string($0.content.kind.rawValue),ActionField.status.rawValue:.string($0.status.rawValue)]) }),ActionField.truncated.rawValue:.bool(children.count>300)])
         }
-        try await registry.register(ActionSpec(name:BuiltinAction.commandRun.rawValue,description:"Start a shell command on the resource's machine. Directory paths belong to that machine; use '.' for an SSH home directory. Requires approval. Returns an operation ID; read its status and output before claiming success.",effect:.process,fields:["resourceID":.string,"command":.string,"directory":.string]),validate:scope) { args,context in
-            let target=try await self.commandTarget(args["resourceID"]!.string!)
-            let id=try await self.send(.shell(parentID:context.ownerID ?? args["resourceID"]!.string!,command:args["command"]!.string!,directory:args["directory"]!.string!,executionTargetID:target))
-            return .object(["operationID":.string(id ?? ""),"status":.string("started")])
+        try await registry.register(ActionSpec(name:BuiltinAction.commandRun.rawValue,description:"Start a shell command on the resource's machine. Directory paths belong to that machine; use '.' for an SSH home directory. Requires approval. Returns an operation ID; read its status and output before claiming success.",effect:.process,fields:[ActionField.resourceID.rawValue:.string,ActionField.command.rawValue:.string,ActionField.directory.rawValue:.string]),validate:scope) { args,context in
+            let target=try await self.commandTarget(args[ActionField.resourceID.rawValue]!.string!)
+            let id=try await self.send(.shell(parentID:context.ownerID ?? args[ActionField.resourceID.rawValue]!.string!,command:args[ActionField.command.rawValue]!.string!,directory:args[ActionField.directory.rawValue]!.string!,executionTargetID:target))
+            return .object([ActionField.operationID.rawValue:.string(id ?? ""),ActionField.status.rawValue:.string("started")])
         }
         return registry
     }
@@ -120,7 +120,7 @@ public extension WorkspaceEngine {
 
 private extension WorkspaceEngine {
     func removalPlan(_ args:[String:ActionValue],context:ActionContext) throws -> RemovalSelection {
-        guard let ids=args["resourceIDs"]?.strings else { throw WorkspaceError.invalid("Missing resource IDs.") }
+        guard let ids=args[ActionField.resourceIDs.rawValue]?.strings else { throw WorkspaceError.invalid("Missing resource IDs.") }
         for id in ids { _=try scopedResource(id,workspace:context.workspaceID) }
         if let owner=context.ownerID { _=try scopedResource(owner,workspace:context.workspaceID) }
         let plan=try RemovalSelection(ids:ids,snapshot:snapshot())
@@ -141,8 +141,8 @@ private extension WorkspaceEngine {
         try Task.checkCancellation()
         let plan=try removalPlan(args,context:context)
         let receipt:ActionValue = .object([
-            "removed":.array(plan.roots.map { .object(["id":.string($0.id),"title":.string($0.title),"kind":.string($0.content.kind.rawValue)]) }),
-            "totalCount":.number(Double(plan.nodes.count)),"undoable":.bool(true)
+            ActionField.removed.rawValue:.array(plan.roots.map { .object([ActionField.id.rawValue:.string($0.id),ActionField.title.rawValue:.string($0.title),ActionField.kind.rawValue:.string($0.content.kind.rawValue)]) }),
+            ActionField.totalCount.rawValue:.number(Double(plan.nodes.count)),ActionField.undoable.rawValue:.bool(true)
         ])
         _=try send(.removeMany(ids:Array(plan.selectedIDs)))
         return receipt

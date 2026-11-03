@@ -118,7 +118,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
     private func makeWindow(title: String, width: CGFloat, height: CGFloat) -> NSWindow {
         let window = WorkspaceHostWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.borderless, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.identifier=NSUserInterfaceItemIdentifier("sting.workspace")
+        window.identifier = .stingWorkspace
         window.title = title; window.hasShadow=true; window.collectionBehavior.insert(.fullScreenPrimary)
         window.isReleasedWhenClosed = false; window.delegate = self
         window.appearance = NSAppearance(named: .darkAqua)

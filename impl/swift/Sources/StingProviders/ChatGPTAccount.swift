@@ -20,7 +20,7 @@ public actor ChatGPTAccount: ModelProvider {
     private var signingIn=false
     public init() {
         credential=try? Self.readCredential()
-        selectedModel=UserDefaults.standard.string(forKey:"Sting.ChatGPT.model") ?? ""
+        selectedModel=UserDefaults.standard.string(forKey:.chatGPTModel) ?? ""
     }
     public func connectedEmail()->String? { credential?.email }
     public func model()->String { selectedModel }
@@ -41,15 +41,15 @@ public actor ChatGPTAccount: ModelProvider {
         guard !signingIn else { throw WorkspaceError.invalid("A ChatGPT sign-in is already in progress") }
         signingIn=true; defer { signingIn=false }
         let defaults=UserDefaults.standard
-        let host=defaults.string(forKey:"Sting.ChatGPT.host") ?? "urn:uuid:"+UUID().uuidString.lowercased()
-        defaults.set(host,forKey:"Sting.ChatGPT.host")
+        let host=defaults.string(forKey:.chatGPTHost) ?? "urn:uuid:"+UUID().uuidString.lowercased()
+        defaults.set(host,forKey:.chatGPTHost)
         let state=try Self.random(),nonce=try Self.random(),verifier=try Self.random()
         let callback=OAuthLoopback(state:state)
         await progress("Preparing the local sign-in callback…")
         let redirect=try await callback.start()
         let timeout=Task { try? await Task.sleep(for:.seconds(300)); if !Task.isCancelled { await callback.cancel() } }
         defer { timeout.cancel(); Task { await callback.cancel() } }
-        let savedClient=credential?.clientID ?? defaults.string(forKey:"Sting.ChatGPT.client")
+        let savedClient=credential?.clientID ?? defaults.string(forKey:.chatGPTClient)
         var items=[
             URLQueryItem(name:"client_id",value:savedClient ?? "dynamic_agent_client"),
             URLQueryItem(name:"ext_agent_host_id",value:host),
@@ -74,7 +74,7 @@ public actor ChatGPTAccount: ModelProvider {
         await progress("Verifying the ChatGPT connection…")
         guard let code=result["code"],let client=result["client_id"] ?? savedClient,client != "dynamic_agent_client",
               savedClient==nil || client==savedClient else { throw WorkspaceError.invalid("ChatGPT returned an incomplete registration") }
-        defaults.set(client,forKey:"Sting.ChatGPT.client")
+        defaults.set(client,forKey:.chatGPTClient)
         let tokens=try await Self.tokenRequest(["grant_type":"authorization_code","client_id":client,"code":code,"code_verifier":verifier,"redirect_uri":redirect.absoluteString,"resource":"https://api.openai.com/v1"])
         guard let id=tokens["id_token"] as? String,let access=tokens["access_token"] as? String else { throw WorkspaceError.invalid("ChatGPT did not return sign-in tokens") }
         let identity=try await Self.verifyIDToken(id,client:client,nonce:nonce)

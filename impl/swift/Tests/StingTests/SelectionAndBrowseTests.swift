@@ -68,7 +68,7 @@ struct SelectionAndBrowseTests {
     @Test func resourceDropRejectsCyclesAndPhysicalFileMoves() {
         let root=ResourceNode(id:"root",title:"Workspace",content:.workspace)
         let chat=ResourceNode(id:"chat",parentID:root.id,title:"Chat",content:.conversation)
-        let child=ResourceNode(id:"child",parentID:chat.id,title:"Reply",content:.message(role:"assistant",body:"Hello"))
+        let child=ResourceNode(id:"child",parentID:chat.id,title:"Reply",content:.message(role:.assistant,body:"Hello"))
         let other=ResourceNode(id:"other",parentID:root.id,title:"Other",content:.conversation)
         let file=ResourceNode(id:"file",parentID:root.id,title:"File",content:.artifact(path:"/tmp/file"))
         let snapshot=WorkspaceSnapshot(nodes:[root,chat,child,other,file])

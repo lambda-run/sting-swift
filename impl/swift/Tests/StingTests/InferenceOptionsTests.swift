@@ -6,7 +6,7 @@ import StingRender
 
 struct InferenceOptionsTests {
     @Test func preferencesReachProviderWireFormat() throws {
-        let request=ModelRequest(messages:[.init(role:"user",content:"hello")],options:.init(effort:.high,speed:.fast))
+        let request=ModelRequest(messages:[.init(role:.user,content:"hello")],options:.init(effort:.high,speed:.fast))
         let responses=try #require(JSONSerialization.jsonObject(with:ModelRequestBody.encode(request,model:"gpt-6.1-sol",style:.responses)) as? [String:Any])
         #expect((responses["reasoning"] as? [String:String])?["effort"]=="high")
         #expect(responses["service_tier"] as? String == "fast")
@@ -30,8 +30,8 @@ struct InferenceOptionsTests {
         let controls=ModelControls(efforts:[.low,.medium,.high],speeds:[.standard,.fast],options:.init(effort:.high))
         var frame=DisplayList(width:390,height:controls.height)
         controls.draw(width:390,into:&frame)
-        #expect(frame.hits.filter{$0.action=="effort"}.count==4)
-        #expect(frame.hits.filter{$0.action=="speed"}.count==3)
+        #expect(frame.hits.filter{$0.action == .effort}.count==4)
+        #expect(frame.hits.filter{$0.action == .speed}.count==3)
         for hit in frame.hits {
             #expect(frame.hit(x:hit.rect.x+hit.rect.width/2,y:hit.rect.y+hit.rect.height/2)?.value==hit.value)
         }

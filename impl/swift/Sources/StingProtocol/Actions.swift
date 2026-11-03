@@ -49,9 +49,9 @@ public struct ActionSpec:Codable,Sendable {
     public let name:String
     public let description:String
     public let effect:ActionEffect
-    public let commandID:String?
+    public let commandID:CommandID?
     public let fields:[String:FieldType]
-    public init(name:String,description:String,effect:ActionEffect,commandID:String?=nil,fields:[String:FieldType]) {
+    public init(name:String,description:String,effect:ActionEffect,commandID:CommandID?=nil,fields:[String:FieldType]) {
         self.name=name; self.description=description; self.effect=effect; self.commandID=commandID; self.fields=fields
     }
     public var inputSchema:ActionValue {

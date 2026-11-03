@@ -11,12 +11,12 @@ public struct RowJumpInput:Sendable {
     public mutating func cancel() { digits=nil }
     public mutating func consume(_ key:String)->Result {
         guard var value=digits else { return .pass }
-        if key=="escape" { cancel(); return .cancelled }
-        if key=="return" {
+        if NamedKey(rawValue:key) == .escape { cancel(); return .cancelled }
+        if NamedKey(rawValue:key) == .return {
             cancel()
             return Int(value).flatMap { $0>0 ? .jump($0-1):nil } ?? .cancelled
         }
-        if key=="backspace" { if !value.isEmpty { value.removeLast() } }
+        if NamedKey(rawValue:key) == .backspace { if !value.isEmpty { value.removeLast() } }
         else if key.count==1,key.first?.isNumber==true {
             if value.count<6 { value+=key }
         } else { cancel(); return .pass }

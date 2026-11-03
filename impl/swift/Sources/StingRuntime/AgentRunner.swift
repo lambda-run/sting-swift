@@ -17,7 +17,7 @@ public enum AgentRunner {
         let tools=model.supportsTools ? await registry.catalog():[]
         for _ in 0..<12 {
             try Task.checkCancellation()
-            var text="",calls:[ActionCall]=[],format:String?,items:[ActionValue]?,input=0,output=0
+            var text="",calls:[ActionCall]=[],format:ProviderFormat?,items:[ActionValue]?,input=0,output=0
             for try await event in model.stream(ModelRequest(messages:history,tools:tools,options:options)) {
                 try Task.checkCancellation()
                 switch event {
@@ -36,7 +36,7 @@ public enum AgentRunner {
             }
             try Task.checkCancellation()
             previousInput += input; previousOutput += output
-            let turn=ModelTurn(role:"assistant",content:text,toolCalls:calls,providerFormat:format,providerItems:items)
+            let turn=ModelTurn(role:.assistant,content:text,toolCalls:calls,providerFormat:format,providerItems:items)
             history.append(turn); await emit(.turn(turn))
             if calls.isEmpty { return }
             guard model.supportsTools,seen.count+calls.count<=32,calls.allSatisfy({!seen.contains($0.id)}) else { throw WorkspaceError.invalid("Repeated or excessive model actions") }
@@ -48,7 +48,7 @@ public enum AgentRunner {
                 await emit(.actionFinished(result)); results.append(result)
                 try Task.checkCancellation()
             }
-            let resultTurn=ModelTurn(role:"tool",toolResults:results)
+            let resultTurn=ModelTurn(role:.tool,toolResults:results)
             history.append(resultTurn); await emit(.turn(resultTurn))
         }
         throw WorkspaceError.invalid("Stopped after 12 model rounds. Start a new message to continue.")

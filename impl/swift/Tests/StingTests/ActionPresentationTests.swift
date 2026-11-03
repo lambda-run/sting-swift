@@ -8,7 +8,7 @@ struct ActionPresentationTests {
     @Test func resourceResultRendersRowsAndKeepsJSONInExplicitRawView() throws {
         let machine=ResourceNode(id:"private-id",title:"This Mac",content:.machine(host:"localhost"))
         let chat=ResourceNode(id:"chat",title:"Chat",content:.conversation)
-        var action=ResourceNode(id:"action",parentID:chat.id,title:"resource_list",content:.message(role:"tool",body:"resource_list"),status:.complete)
+        var action=ResourceNode(id:"action",parentID:chat.id,title:"resource_list",content:.message(role:.tool,body:"resource_list"),status:.complete)
         action.actionCall=ActionCall(id:"call-secret-id",name:"resource_list",arguments:["resourceID":.string(machine.id)])
         action.actionResult=ActionResult(callID:"call-secret-id",content:.object(["children":.array([.object(["id":.string(machine.id),"title":.string(machine.title),"kind":.string("machine"),"status":.string("idle")])]),"truncated":.bool(false)]))
         action.output=ActionPresentation.raw(action)
@@ -18,8 +18,8 @@ struct ActionPresentationTests {
         let strings=natural.commands.compactMap { if case .text(_,let text,_,_,_)=$0 { return text }; return nil }
         #expect(strings.contains("List resources") && strings.contains("This Mac"))
         #expect(!strings.joined().contains("call-secret-id"))
-        #expect(natural.hits.contains{$0.action=="action.resource" && $0.value==machine.id})
-        #expect(natural.hits.contains{$0.action=="action.raw"})
+        #expect(natural.hits.contains{$0.action == .actionResource && $0.value==machine.id})
+        #expect(natural.hits.contains{$0.action == .actionRaw})
         #expect(ActionPresentation.raw(action).contains("call-secret-id"))
         var scrolled=DisplayList(width:600,height:120)
         RendererRegistry().draw(chat,snapshot:snapshot,in:Rect(0,0,600,120),scroll:95,into:&scrolled)
@@ -27,16 +27,16 @@ struct ActionPresentationTests {
     }
     @Test func commandResultUsesExecutionStatusAndNaturalLanguageStaysAMessage() {
         var command=ResourceNode(id:"cmd",title:"ls",content:.process(command:"ls"),status:.running)
-        var action=ResourceNode(title:"command_run",content:.message(role:"tool",body:""),status:.complete)
+        var action=ResourceNode(title:"command_run",content:.message(role:.tool,body:""),status:.complete)
         action.actionCall=ActionCall(id:"call",name:"command_run",arguments:["command":.string("ls")])
         action.actionResult=ActionResult(callID:"call",content:.object(["operationID":.string(command.id)]))
-        #expect(ActionPresentation(node:action,snapshot:.init(nodes:[command])).status=="Running")
+        #expect(ActionPresentation(node:action,snapshot:.init(nodes:[command])).status == .operation(.running))
         command.status = .failed
-        #expect(ActionPresentation(node:action,snapshot:.init(nodes:[command])).status=="Failed")
+        #expect(ActionPresentation(node:action,snapshot:.init(nodes:[command])).status == .operation(.failed))
         #expect(InputRouter.route("why di d thi sexit") == .model)
         #expect(InputRouter.route("ls") == .shell)
         #expect(InputRouter.route("!custom_alias") == .shell)
-        #expect((try? CommandRegistry(definitions:CommandRegistry.catalog))?.resolve("n",scope:.normal)=="notifications")
+        #expect((try? CommandRegistry(definitions:CommandRegistry.catalog))?.resolve("n",scope:.normal) == .notifications)
     }
     @Test func sessionSurfaceKeepsInputWithItsHistoryAndReservesSpace() throws {
         let chat=ResourceNode(id:"chat",title:"Chat",content:.conversation)
@@ -44,8 +44,8 @@ struct ActionPresentationTests {
         shell.execution=ProcessExecution(targetID:nil,directory:"/tmp",isSession:true)
         var command=ResourceNode(id:"cmd",parentID:shell.id,title:"ls",content:.process(command:"ls"),status:.complete)
         command.execution=ProcessExecution(targetID:nil,directory:"/tmp",sessionID:shell.id)
-        let user=ResourceNode(id:"user",parentID:chat.id,title:"Explain",content:.message(role:"user",body:"Explain"))
-        let reply=ResourceNode(id:"reply",parentID:user.id,title:"Answer",content:.message(role:"assistant",body:"Answer"))
+        let user=ResourceNode(id:"user",parentID:chat.id,title:"Explain",content:.message(role:.user,body:"Explain"))
+        let reply=ResourceNode(id:"reply",parentID:user.id,title:"Answer",content:.message(role:.assistant,body:"Answer"))
         let snapshot=WorkspaceSnapshot(nodes:[chat,shell,command,user,reply])
         let terminal=try #require(SessionSurface(submittedID:command.id,snapshot:snapshot))
         #expect(terminal.resourceID==chat.id && terminal.inputID==shell.id)

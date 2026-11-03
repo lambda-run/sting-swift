@@ -11,7 +11,7 @@ public struct LocalMachineDiscovery: Sendable {
     public init() {}
     public func machine(parentID: String) -> ResourceNode {
         ResourceNode(parentID: parentID, title: Host.current().localizedName ?? ProcessInfo.processInfo.hostName,
-                     content: .machine(host: "localhost"))
+                     content: .machine(host: .local))
     }
 }
 
@@ -64,7 +64,7 @@ public struct SSHDiscovery:ResourceProvider {
     public init(config:URL=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ssh/config")) { self.config=config }
     public func children(of resource:ResourceNode) async throws -> [ResourceNode] {
         guard resource.content.isLocalMachine else { return [] }
-        return try aliases().map { ResourceNode(id:"ssh:"+$0,parentID:resource.id,title:$0,content:.machine(host:$0)) }
+        return try aliases().map { ResourceNode(id:"ssh:"+$0,parentID:resource.id,title:$0,content:.machine(host:MachineAddress(rawValue:$0))) }
     }
     public func aliases() throws -> [String] {
         var visited=Set<String>(),hosts=Set<String>()

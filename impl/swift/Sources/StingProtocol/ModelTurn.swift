@@ -2,13 +2,13 @@ import Foundation
 
 /// Portable turns, with optional provider-owned continuation items that are never rendered as text.
 public struct ModelTurn:Codable,Sendable,Equatable {
-    public let role:String
+    public let role:MessageRole
     public let content:String
     public let toolCalls:[ActionCall]
     public let toolResults:[ActionResult]
-    public let providerFormat:String?
+    public let providerFormat:ProviderFormat?
     public let providerItems:[ActionValue]?
-    public init(role:String,content:String="",toolCalls:[ActionCall]=[],toolResults:[ActionResult]=[],providerFormat:String?=nil,providerItems:[ActionValue]?=nil) {
+    public init(role:MessageRole,content:String="",toolCalls:[ActionCall]=[],toolResults:[ActionResult]=[],providerFormat:ProviderFormat?=nil,providerItems:[ActionValue]?=nil) {
         self.role=role; self.content=content; self.toolCalls=toolCalls; self.toolResults=toolResults
         self.providerFormat=providerFormat; self.providerItems=providerItems
     }

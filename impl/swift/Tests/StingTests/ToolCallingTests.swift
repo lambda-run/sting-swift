@@ -10,7 +10,7 @@ private struct ActionModel:ModelProvider {
     func stream(_ messages:[ChatTurn])->AsyncThrowingStream<ModelEvent,Error> { stream(ModelRequest(messages:messages)) }
     func stream(_ request:ModelRequest)->AsyncThrowingStream<ModelEvent,Error> {
         AsyncThrowingStream { continuation in
-            if request.messages.last?.role == "tool" {
+            if request.messages.last?.role == .tool {
                 let failed=request.messages.last?.toolResults.first?.isError ?? true
                 continuation.yield(.text(failed ? "Action was declined or failed.":"Action finished."))
             } else { continuation.yield(.toolCall(call)) }
@@ -62,7 +62,7 @@ struct ToolCallingTests {
         ],style:.responses)
         #expect(try call(in:events).arguments["resourceID"] == .string("local"))
         let native=try #require(events.compactMap { if case .providerItems(_,let items)=$0 { items } else { nil } }.first)
-        let history=[ModelTurn(role:"assistant",toolCalls:[try call(in:events)],providerFormat:"responses",providerItems:native),ModelTurn(role:"tool",toolResults:[ActionResult(callID:"call1",content:.string("ok"))])]
+        let history=[ModelTurn(role:.assistant,toolCalls:[try call(in:events)],providerFormat:.responses,providerItems:native),ModelTurn(role:.tool,toolResults:[ActionResult(callID:"call1",content:.string("ok"))])]
         let json=try #require(JSONSerialization.jsonObject(with:ModelRequestBody.encode(ModelRequest(messages:history),model:"test",style:.responses)) as? [String:Any])
         let input=try #require(json["input"] as? [[String:Any]])
         #expect(input.count==3)
@@ -92,7 +92,7 @@ struct ToolCallingTests {
         #expect(try call(in:events).id=="c")
         let native=try #require(events.compactMap { if case .providerItems(_,let items)=$0 { items } else { nil } }.first)
         #expect(native[0] == .object(["type":.string("thinking"),"thinking":.string("private"),"signature":.string("signed")]))
-        let turns=[ModelTurn(role:"assistant",toolCalls:[try call(in:events)],providerFormat:"anthropic",providerItems:native),ModelTurn(role:"tool",toolResults:[ActionResult(callID:"c",content:.string("denied"),isError:true)])]
+        let turns=[ModelTurn(role:.assistant,toolCalls:[try call(in:events)],providerFormat:.anthropic,providerItems:native),ModelTurn(role:.tool,toolResults:[ActionResult(callID:"c",content:.string("denied"),isError:true)])]
         let body=try #require(JSONSerialization.jsonObject(with:ModelRequestBody.encode(ModelRequest(messages:turns),model:"test",style:.anthropic)) as? [String:Any])
         let messages=try #require(body["messages"] as? [[String:Any]])
         let results=try #require(messages[1]["content"] as? [[String:Any]])
@@ -143,7 +143,7 @@ struct ToolCallingTests {
         let doc=ConversationDocument.make(root:user,snapshot:snapshot)
         #expect(doc.messages.flatMap(\.content).contains(where:{$0.call==action}))
         #expect(doc.messages.flatMap(\.content).contains(where:{$0.result?.callID==action.id}))
-        #expect(!doc.messages.contains(where:{$0.id != run && $0.role=="tool" && $0.content.first?.text==action.name}))
+        #expect(!doc.messages.contains(where:{$0.id != run && $0.role == .tool && $0.content.first?.text==action.name}))
     }
     @Test func denialReturnsResultWithoutMutation() async throws {
         let engine=try WorkspaceEngine(),workspace=try #require(await engine.snapshot().primaryWorkspace?.id)

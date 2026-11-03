@@ -6,7 +6,7 @@ final class MetalCommandPalette:SurfaceWindowController,NSTextFieldDelegate {
     private let store:WorkspaceStore
     private let field=NSTextField()
     private var selected=0
-    private var actions:[AppAction] { DesktopCommands.all.filter { $0.aliasFor==nil && $0.id != "palette" && (field.stringValue.isEmpty || $0.title.localizedCaseInsensitiveContains(field.stringValue)) } }
+    private var actions:[AppAction] { DesktopCommands.all.filter { $0.aliasFor==nil && $0.id != .palette && (field.stringValue.isEmpty || $0.title.localizedCaseInsensitiveContains(field.stringValue)) } }
     init(store:WorkspaceStore) throws {
         self.store=store
         try super.init(title:"Commands",width:570,height:520)
@@ -31,11 +31,11 @@ final class MetalCommandPalette:SurfaceWindowController,NSTextFieldDelegate {
             list.text(action.title,25,y+3,width-210,size:12)
             if let state=store.commandState(action.id) { list.text(state,width-172,y+4,64,size:10,ink:.accent) }
             list.text(action.shortcut,width-100,y+3,85,size:11,ink:.muted,mono:true)
-            list.hits.append(HitRegion(Rect(13,y-3,width-26,29),"run",String(i)))
+            list.hits.append(HitRegion(Rect(13,y-3,width-26,29),.run,String(i)))
         }
         list.text("↑ ↓ choose · return run · esc close",23,height-23,width-46,size:10,ink:.muted)
     }
-    override func handle(_ hit:HitRegion) { if hit.action=="run",let i=Int(hit.value) { selected=i; runSelected() } }
+    override func handle(_ hit:HitRegion) { if hit.action == .run,let i=Int(hit.value) { selected=i; runSelected() } }
     private func runSelected() {
         guard actions.indices.contains(selected) else { return }
         let action=actions[selected].id; close(); store.showPalette=false; store.perform(action)

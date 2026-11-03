@@ -9,7 +9,7 @@ import Darwin
         for count in counts.isEmpty ? [1_000,10_000,100_000]:counts {
             var nodes=[ResourceNode(id:"root",title:"Workspace",content:.workspace)]
             for i in 0..<count {
-                nodes.append(ResourceNode(id:"n\(i)",parentID:"root",title:"Resource \(i)",content:.message(role:"assistant",body:"Measured content"),metrics:Metrics(tokens:i%100,memoryBytes:1024)))
+                nodes.append(ResourceNode(id:"n\(i)",parentID:"root",title:"Resource \(i)",content:.message(role:.assistant,body:"Measured content"),metrics:Metrics(tokens:i%100,memoryBytes:1024)))
             }
             let snapshot=WorkspaceSnapshot(nodes:nodes)
             var state=CanvasState(); state.sidebar=false; state.selectedID="n0"

@@ -122,7 +122,7 @@ struct ShellSessionTests {
         let history=await requests.turns
         #expect(history.count==2)
         #expect(history[0].contains { $0.content.contains("first-cell") })
-        #expect(history[1].contains { $0.role=="assistant" && $0.content.contains("shell is ready") })
+        #expect(history[1].contains { $0.role == .assistant && $0.content.contains("shell is ready") })
         let snapshot=await engine.snapshot(),root=try #require(snapshot.node(chat))
         let notebook=Notebook(root:root,snapshot:snapshot)
         #expect(notebook.cells.filter { if case .command = $0 { true } else { false } }.count==2)
@@ -148,7 +148,7 @@ struct ShellSessionTests {
         #expect(command.execution?.targetID==machine)
         #expect(command.output.contains("nested"))
         // The next assistant turn shares this chat's shell while retaining its origin.
-        let turn=try #require(await engine.send(.create(parentID:chat,title:"Next reply",content:.message(role:"assistant",body:"Continue"))))
+        let turn=try #require(await engine.send(.create(parentID:chat,title:"Next reply",content:.message(role:.assistant,body:"Continue"))))
         let next=await registry.invoke(.init(id:"call2",name:"command_run",arguments:["resourceID":.string(machine),"command":.string("pwd"),"directory":.string("/")]),context:.init(workspaceID:workspace,origin:.model,ownerID:turn))
         guard case .object(let nextFields)=next.content else { Issue.record("Missing next operation"); return }
         let nextID=try #require(nextFields["operationID"]?.string),nextCommand=try await finished(engine,nextID)
@@ -179,14 +179,14 @@ struct ShellSessionTests {
     }
     @Test func replyBranchAndExplicitDraftTargetAreIndependentOfNavigation() throws {
         let chat=ResourceNode(id:"chat",title:"Chat",content:.conversation)
-        let user=ResourceNode(id:"u",parentID:"chat",title:"Question",content:.message(role:"user",body:"Hi"))
-        let answer=ResourceNode(id:"a",parentID:"u",title:"Answer",content:.message(role:"assistant",body:"Hello"))
-        let later=ResourceNode(id:"next",parentID:"a",title:"Later",content:.message(role:"user",body:"Next"))
+        let user=ResourceNode(id:"u",parentID:"chat",title:"Question",content:.message(role:.user,body:"Hi"))
+        let answer=ResourceNode(id:"a",parentID:"u",title:"Answer",content:.message(role:.assistant,body:"Hello"))
+        let later=ResourceNode(id:"next",parentID:"a",title:"Later",content:.message(role:.user,body:"Next"))
         var state=WorkspaceSnapshot(nodes:[chat,user,answer,later])
         #expect(ConversationContinuation.parent(for:"u",snapshot:state)=="a")
         #expect(ConversationContinuation.parent(for:"a",snapshot:state)=="a")
         #expect(ConversationContinuation.parent(for:"chat",snapshot:state)=="next")
-        state.nodes.append(.init(id:"alternative",parentID:"u",title:"Alternative",content:.message(role:"assistant",body:"Other")))
+        state.nodes.append(.init(id:"alternative",parentID:"u",title:"Alternative",content:.message(role:.assistant,body:"Other")))
         #expect(ConversationContinuation.parent(for:"u",snapshot:state)=="u")
         var context=ComposerDraftContext()
         let draft=context.retarget(parentID:"a",reference:.init(id:"a",title:"Answer"),draft:NSAttributedString(string:"Existing draft"),hasAttachments:false)

@@ -13,16 +13,16 @@ public struct ModelControls:Sendable {
         var y=42.0
         if !efforts.isEmpty {
             drawSlider(title:"Thinking",values:["Auto"]+efforts.map(\.title),index:options.effort.flatMap { efforts.firstIndex(of:$0).map{$0+1} } ?? 0,
-                       action:"effort",y:y,width:width,into:&list); y+=64
+                       action:.effort,y:y,width:width,into:&list); y+=64
         }
         if !speeds.isEmpty {
             drawSlider(title:"Speed",values:["Auto"]+speeds.map(\.title),index:options.speed.flatMap { speeds.firstIndex(of:$0).map{$0+1} } ?? 0,
-                       action:"speed",y:y,width:width,into:&list)
+                       action:.speed,y:y,width:width,into:&list)
         }
         list.text(options.speed == .fast ? "Fast processing uses a higher usage rate":"Choose a model",20,height-17,width-40,size:10,ink:.muted)
         list.commands.append(.line(16,height,width-16,height,0.5,.line))
     }
-    private func drawSlider(title:String,values:[String],index:Int,action:String,y:Double,width:Double,into list:inout DisplayList) {
+    private func drawSlider(title:String,values:[String],index:Int,action:HitAction,y:Double,width:Double,into list:inout DisplayList) {
         list.text(title,20,y,width/2,size:11,ink:.muted)
         list.commands.append(.rightText(Rect(width/2,y,width/2-20,20),values[index],12,.accent,false))
         let start=30.0,end=width-30,step=(end-start)/Double(max(1,values.count-1)),cy=y+35

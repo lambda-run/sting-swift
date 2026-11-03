@@ -10,7 +10,7 @@ import StingRender
         let machine=ResourceNode(id:"machine",title:"This Mac",content:.machine(host:"localhost"))
         let project=ResourceNode(id:"project",title:"Sting",content:.project(path:"/tmp/sting"))
         let terminal=ResourceNode(id:"terminal",title:"Bash",content:.process(command:"Bash"),status:.running)
-        var action=ResourceNode(id:"action",title:"resource_list",content:.message(role:"tool",body:"resource_list"),status:.complete)
+        var action=ResourceNode(id:"action",title:"resource_list",content:.message(role:.tool,body:"resource_list"),status:.complete)
         action.actionCall=ActionCall(id:"preview",name:"resource_list",arguments:[:])
         action.actionResult=ActionResult(callID:"preview",content:.object(["children":.array([machine,project,terminal].map {
             .object(["id":.string($0.id),"title":.string($0.title),"kind":.string($0.content.kind.rawValue),"status":.string($0.status.rawValue)])
@@ -31,9 +31,9 @@ import StingRender
         shell.execution=ProcessExecution(targetID:nil,directory:"/tmp",isSession:true)
         var command=ResourceNode(id:"command",parentID:shell.id,title:"pwd",content:.process(command:"pwd"),status:.complete)
         command.output="/tmp\n"; command.createdAt=Date(timeIntervalSince1970:1)
-        var request=ResourceNode(id:"request",parentID:root.id,title:"Explain",content:.message(role:"user",body:"Explain that directory, please."))
+        var request=ResourceNode(id:"request",parentID:root.id,title:"Explain",content:.message(role:.user,body:"Explain that directory, please."))
         request.createdAt=Date(timeIntervalSince1970:2)
-        var response=ResourceNode(id:"response",parentID:request.id,title:"Assistant",content:.message(role:"assistant",body:"You’re working in `/tmp`. Your shell stays open, so the next command uses the same directory and environment."),status:.complete)
+        var response=ResourceNode(id:"response",parentID:request.id,title:"Assistant",content:.message(role:.assistant,body:"You’re working in `/tmp`. Your shell stays open, so the next command uses the same directory and environment."),status:.complete)
         response.createdAt=Date(timeIntervalSince1970:3)
         var next=ResourceNode(id:"next",parentID:shell.id,title:"printf",content:.process(command:"printf 'still here'"),status:.complete)
         next.output="still here\n"; next.createdAt=Date(timeIntervalSince1970:4)
@@ -46,7 +46,7 @@ import StingRender
         let sessionOutput=output.deletingLastPathComponent().appendingPathComponent("notebook.png")
         try NSBitmapImageRep(cgImage:sessionImage).representation(using:.png,properties:[:])!.write(to:sessionOutput)
         print(sessionOutput.path)
-        var removal=ResourceNode(id:"removal",title:"resource_remove",content:.message(role:"tool",body:""),status:.complete)
+        var removal=ResourceNode(id:"removal",title:"resource_remove",content:.message(role:.tool,body:""),status:.complete)
         removal.actionCall=ActionCall(id:"remove-fixture",name:"resource_remove",arguments:[:])
         removal.actionResult=ActionResult(callID:"remove-fixture",content:.object([
             "removed":.array((1...8).map { .object(["id":.string("history-\($0)"),"title":.string("printf 'Connected to '; hostname; uname -s"),"kind":.string("process")]) }),

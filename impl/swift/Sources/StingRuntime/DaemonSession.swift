@@ -25,6 +25,6 @@ public struct DaemonSession:Sendable {
                 }
             }
             return WireReply(id:request.id,snapshot:await engine.snapshot(),resourceID:id,document:document,binary:binary)
-        } catch { return WireReply(id:request.id,error:error.localizedDescription,errorCode:WorkspaceError.isFileAccessDenied(error) ? "fileAccessDenied":nil) }
+        } catch { return WireReply(id:request.id,error:error.localizedDescription,errorCode:WorkspaceError.isFileAccessDenied(error) ? .fileAccessDenied:nil) }
     }
 }

@@ -22,7 +22,7 @@ final class NotificationController:SurfaceWindowController {
             guard let self else { return }; self.selection.selectAll(self.ids); self.invalidate()
         }
         surface.mouseAction={ [weak self] event,hit in
-            guard let self,let hit,hit.action=="select" else { return false }
+            guard let self,let hit,hit.action == .select else { return false }
             let gesture:RowSelection.Gesture=event.modifierFlags.contains(.shift) ? .extend:(event.modifierFlags.contains(.command) ? .toggle:.replace)
             self.selection.select(hit.value,gesture:gesture,visible:self.ids)
             self.invalidate()
@@ -80,21 +80,21 @@ final class NotificationController:SurfaceWindowController {
         let special:[UInt16:String]=[36:"return",49:"space",51:"backspace",123:"left",124:"right",125:"down",126:"up"]
         let modifiers:[(NSEvent.ModifierFlags,String)]=[(.command,"cmd"),(.control,"ctrl"),(.option,"alt"),(.shift,"shift")]
         let chord=(modifiers.filter{event.modifierFlags.contains($0.0)}.map(\.1)+[special[event.keyCode] ?? text]).joined(separator:"+")
-        if let id=store.commandRegistry.resolve(chord,scope:.notifications),let action=NotificationAction(rawValue:id) {
+        if let id=store.commandRegistry.resolve(chord,scope:.notifications),let action=NotificationAction(rawValue:id.rawValue) {
             keys.reset(); act(action); return true
         }
         guard event.modifierFlags.intersection([.command,.control,.option]).isEmpty else { return false }
-        if chord=="space" || chord=="right" { openSelection(); return true }
-        if chord=="backspace" { act(.dismiss); return true }
+        if NamedKey(rawValue:chord) == .space || NamedKey(rawValue:chord) == .right { openSelection(); return true }
+        if NamedKey(rawValue:chord) == .backspace { act(.dismiss); return true }
         if let command=keys.consume(chord,registry:store.commandRegistry) {
             switch command.id {
-            case "next","nextArrow":move(command.count)
-            case "previous","previousArrow":move(-command.count)
-            case "extendNext","extendDown":move(command.count,extend:true)
-            case "extendPrevious","extendUp":move(-command.count,extend:true)
-            case "firstRow":move(-ids.count)
-            case "lastRow":move(ids.count)
-            case "visualRows":selection.toggleVisualRows(); invalidate()
+            case .next,.nextArrow:move(command.count)
+            case .previous,.previousArrow:move(-command.count)
+            case .extendNext,.extendDown:move(command.count,extend:true)
+            case .extendPrevious,.extendUp:move(-command.count,extend:true)
+            case .firstRow:move(-ids.count)
+            case .lastRow:move(ids.count)
+            case .visualRows:selection.toggleVisualRows(); invalidate()
             default:break
             }
         }
@@ -102,10 +102,10 @@ final class NotificationController:SurfaceWindowController {
     }
     override func render(_ list:inout DisplayList,width:Double,height:Double) {
         list.text("\(store.unreadCount) unread"+(selection.ids.count>1 ? " · \(selection.ids.count) selected":""),20,60,width-180,size:11,ink:.muted)
-        button(&list,Rect(width-154,51,134,30),"Mark all read","readAll",enabled:store.unreadCount>0)
+        button(&list,Rect(width-154,51,134,30),"Mark all read",.readAll,enabled:store.unreadCount>0)
         let viewport=Rect(12,92,width-24,height-132)
         let hints:[NotificationAction]=[.read,.dismiss,.approve,.decline]
-        let footer=hints.map { "\(store.commandRegistry.binding(for:$0.rawValue) ?? "—") \($0 == .approve ? "Yes":$0 == .decline ? "No":$0 == .read ? "Read":"Dismiss")" }.joined(separator:" · ")
+        let footer=hints.map { "\(store.commandRegistry.binding(for:CommandID(rawValue:$0.rawValue)) ?? "—") \($0 == .approve ? "Yes":$0 == .decline ? "No":$0 == .read ? "Read":"Dismiss")" }.joined(separator:" · ")
         list.text("V Select · "+footer,20,height-26,width-40,size:9,ink:.muted)
         list.commands.append(.clip(viewport)); defer { list.commands.append(.unclip) }
         if store.inbox.notices.isEmpty { list.text("You’re all caught up",24,124,width-48,size:13,ink:.muted); return }
@@ -120,9 +120,9 @@ final class NotificationController:SurfaceWindowController {
             let status=notice.kind == .approval ? (store.isActionable(notice) ? " · Awaiting decision":" · Resolved") : ""
             list.text(notice.createdAt.formatted(date:.abbreviated,time:.shortened)+status,row.x+24,row.y+57,row.width-42,size:9,ink:.muted)
             if selection.focus==notice.id { list.commands.append(.roundedStroke(row.inset(1),8,1,.accent)) }
-            list.hits.append(HitRegion(row.clipped(to:viewport),"select",notice.id))
-            list.commands.append(.icon(Rect(row.x+row.width-25,row.y+13,11,11),"close",.muted))
-            list.hits.append(HitRegion(Rect(row.x+row.width-35,row.y+3,32,32).clipped(to:viewport),"dismiss",notice.id))
+            list.hits.append(HitRegion(row.clipped(to:viewport),.select,notice.id))
+            list.commands.append(.icon(Rect(row.x+row.width-25,row.y+13,11,11),.close,.muted))
+            list.hits.append(HitRegion(Rect(row.x+row.width-35,row.y+3,32,32).clipped(to:viewport),.dismiss,notice.id))
         }
     }
     override func scroll(_ delta:Double) {
@@ -130,9 +130,9 @@ final class NotificationController:SurfaceWindowController {
     }
     override func handle(_ hit:HitRegion) {
         switch hit.action {
-        case "readAll":store.markNoticesRead()
-        case "dismiss":store.dismissNotice(hit.value)
-        case "select":selection.replace(hit.value); invalidate()
+        case .readAll:store.markNoticesRead()
+        case .dismiss:store.dismissNotice(hit.value)
+        case .select:selection.replace(hit.value); invalidate()
         default:break
         }
     }

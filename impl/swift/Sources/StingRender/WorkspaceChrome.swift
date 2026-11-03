@@ -5,17 +5,17 @@ public enum WorkspaceChrome {
     public static let height=42.0
     public static func draw(width:Double,unreadCount:Int=0,attentionInk:Ink=Ink(0.45,0.8,1),into list:inout DisplayList) {
         list.fill(Rect(0,0,width,height),.panel)
-        list.hits.append(HitRegion(Rect(0,0,width,height),"window.drag"))
+        list.hits.append(HitRegion(Rect(0,0,width,height),.windowDrag))
         let search=Rect(max(90,width-108),7,96,28)
         list.commands.append(.rounded(search,8,.raised))
-        list.commands.append(.icon(Rect(search.x+10,search.y+7,14,14),"search",.muted))
+        list.commands.append(.icon(Rect(search.x+10,search.y+7,14,14),.search,.muted))
         list.text("⌘K",search.x+34,search.y+6,48,size:11,ink:.muted)
-        list.hits.append(HitRegion(search,"palette"))
+        list.hits.append(HitRegion(search,.palette))
         let notifications=Rect(max(90,width-170),7,52,28)
-        list.commands.append(.icon(Rect(notifications.x+7,notifications.y+7,14,14),"bell",unreadCount>0 ? attentionInk:.muted))
+        list.commands.append(.icon(Rect(notifications.x+7,notifications.y+7,14,14),.bell,unreadCount>0 ? attentionInk:.muted))
         if unreadCount>0 { list.text(String(unreadCount),notifications.x+27,notifications.y+7,24,size:10,ink:attentionInk) }
-        list.hits.append(HitRegion(notifications,"notifications"))
-        let buttons:[(String,Ink)]=[("window.close",Ink.hex(0xff6058)),("window.minimize",Ink.hex(0xffbd2e)),("window.zoom",Ink.hex(0x28c840))]
+        list.hits.append(HitRegion(notifications,.notifications))
+        let buttons:[(HitAction,Ink)]=[(.windowClose,Ink.hex(0xff6058)),(.windowMinimize,Ink.hex(0xffbd2e)),(.windowZoom,Ink.hex(0x28c840))]
         for (index,item) in buttons.enumerated() {
             let x=16+Double(index)*22,y=15.0
             list.commands.append(.ellipse(Rect(x,y,12,12),item.1))

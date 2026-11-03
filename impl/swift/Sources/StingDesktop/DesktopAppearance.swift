@@ -9,13 +9,13 @@ final class DesktopAppearance {
     static let changed=Notification.Name("Sting.AppearanceChanged")
     private(set) var value:Appearance
     private init() {
-        value=UserDefaults.standard.data(forKey:"Sting.appearance").flatMap { try? JSONDecoder().decode(Appearance.self,from:$0) } ?? Appearance()
+        value=UserDefaults.standard.data(forKey:.appearance).flatMap { try? JSONDecoder().decode(Appearance.self,from:$0) } ?? Appearance()
         value.migrateLegacyGlass()
-        UserDefaults.standard.set(try? JSONEncoder().encode(value),forKey:"Sting.appearance")
+        UserDefaults.standard.set(try? JSONEncoder().encode(value),forKey:.appearance)
     }
     func update(_ body:(inout Appearance)->Void) {
         body(&value)
-        UserDefaults.standard.set(try? JSONEncoder().encode(value),forKey:"Sting.appearance")
+        UserDefaults.standard.set(try? JSONEncoder().encode(value),forKey:.appearance)
         NotificationCenter.default.post(name:Self.changed,object:nil)
     }
 }

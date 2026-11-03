@@ -6,7 +6,7 @@ public enum PaneResizeCommand:String,CaseIterable,Sendable {
     public static var definitions:[CommandDefinition] {
         allCases.map { value in
             let direction=String(value.rawValue.split(separator:".").last!)
-            return CommandDefinition(value.rawValue,"Move Pane Divider "+direction.capitalized,.global,"cmd+ctrl+"+direction)
+            return CommandDefinition(CommandID(rawValue:value.rawValue),"Move Pane Divider "+direction.capitalized,.global,"cmd+ctrl+"+direction)
         }
     }
 }

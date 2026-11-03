@@ -11,7 +11,7 @@ public struct CommandLocation:Sendable,Equatable {
         while let node=current,seen.insert(node.id).inserted {
             if let execution=node.execution {
                 let host=index.node(execution.targetID).flatMap { node -> String? in
-                    if case .machine(let host)=node.content,host != "localhost" { return host }; return nil
+                    if case .machine(let host)=node.content,!host.isLocal { return host.rawValue }; return nil
                 }
                 return CommandLocation(host:host,directory:execution.directory,targetID:execution.targetID)
             }
@@ -23,7 +23,7 @@ public struct CommandLocation:Sendable,Equatable {
                 }
             }
             if case .machine(let host)=node.content {
-                return CommandLocation(host:host=="localhost" ? nil:host,directory:directory ?? (host=="localhost" ? localFallback:"."),targetID:node.id)
+                return CommandLocation(host:host.isLocal ? nil:host.rawValue,directory:directory ?? (host.isLocal ? localFallback:"."),targetID:node.id)
             }
             current=index.node(node.parentID)
         }

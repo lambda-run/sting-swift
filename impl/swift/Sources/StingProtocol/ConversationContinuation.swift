@@ -23,9 +23,9 @@ public enum ConversationContinuation {
             }
             return current
         }
-        if case .message(let role,_)=selected.content,role=="user" {
+        if case .message(let role,_)=selected.content,role == .user {
             let answers=messages(id).filter {
-              if case .message(let role,_)=$0.content { return role=="assistant" && $0.status != .running }; return false }
+              if case .message(let role,_)=$0.content { return role == .assistant && $0.status != .running }; return false }
             if answers.count==1 { return answers[0].id }
         }
         return id

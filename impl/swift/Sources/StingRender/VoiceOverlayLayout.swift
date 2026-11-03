@@ -21,7 +21,7 @@ public struct VoiceOverlayLayout:Sendable {
         let size=state.size,w=size.width
         var list=DisplayList(width:w,height:size.height)
         list.fill(size,.panel)
-        list.commands.append(.icon(Rect(13,17,16,18),"microphone",.accent))
+        list.commands.append(.icon(Rect(13,17,16,18),.microphone,.accent))
         switch state {
         case .listening(let levels):
             list.text("Listening",38,10,92,size:11)
@@ -37,21 +37,21 @@ public struct VoiceOverlayLayout:Sendable {
         case .permission:
             list.text("Microphone permission needed",38,12,w-76,size:11)
             list.text("Allow access to use local dictation.",38,33,w-55,size:10,ink:.muted)
-            button("Request Access","microphone.request",Rect(16,62,152,30),into:&list)
-            button("Open Settings","microphone.settings",Rect(180,62,164,30),into:&list)
+            button("Request Access",.microphoneRequest,Rect(16,62,152,30),into:&list)
+            button("Open Settings",.microphoneSettings,Rect(180,62,164,30),into:&list)
         case .inputProblem(let title,let detail):
             list.text(title,38,10,w-76,size:11)
             list.text(detail,38,31,w-50,size:10,ink:.muted)
             let action=Rect(38,51,118,30)
             list.text("Input settings",action.x,action.y+9,94,size:10,ink:.accent)
-            list.commands.append(.icon(Rect(action.x+95,action.y+11,8,8),"chevronRight",.accent))
-            list.hits.append(HitRegion(action,"microphone.input"))
+            list.commands.append(.icon(Rect(action.x+95,action.y+11,8,8),.chevronRight,.accent))
+            list.hits.append(HitRegion(action,.microphoneInput))
         }
-        list.commands.append(.icon(Rect(w-24,19,12,12),"close",.muted))
-        list.hits.append(HitRegion(Rect(w-36,0,36,48),"cancel"))
+        list.commands.append(.icon(Rect(w-24,19,12,12),.close,.muted))
+        list.hits.append(HitRegion(Rect(w-36,0,36,48),.cancel))
         return list
     }
-    private func button(_ title:String,_ action:String,_ rect:Rect,into list:inout DisplayList) {
+    private func button(_ title:String,_ action:HitAction,_ rect:Rect,into list:inout DisplayList) {
         list.commands.append(.rounded(rect,7,.selected))
         list.text(title,rect.x+12,rect.y+7,rect.width-24,size:10,ink:.accent)
         list.hits.append(HitRegion(rect,action))

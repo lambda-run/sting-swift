@@ -12,7 +12,7 @@ public enum ModelEvent: Sendable {
     case text(String)
     case usage(input: Int, output: Int)
     case toolCall(ActionCall)
-    case providerItems(format:String,items:[ActionValue])
+    case providerItems(format:ProviderFormat,items:[ActionValue])
 }
 public protocol ModelProvider: Sendable {
     func stream(_ messages: [ChatTurn]) -> AsyncThrowingStream<ModelEvent, Error>
@@ -23,9 +23,7 @@ public extension ModelProvider {
     var supportsTools:Bool { false }
     func stream(_ request:ModelRequest)->AsyncThrowingStream<ModelEvent,Error> { stream(request.messages) }
 }
-public enum ProxyStyle: String, Codable, CaseIterable, Sendable {
-    case openAI, anthropic, responses
-}
+public typealias ProxyStyle = ProviderFormat
 
 /// Credentials are provided by the Keychain-backed connection vault. They never enter the workspace snapshot.
 public struct ProxyEndpoint: Sendable {
@@ -101,26 +99,26 @@ public struct ProxyModelProvider: ModelProvider {
 
     public static func decodeEvent(_ data: Data, style: ProxyStyle) throws -> [ModelEvent] {
         guard let event = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
-        if event["error"] != nil { throw WorkspaceError.invalid("The proxy returned a model error. Check the model, credentials and proxy logs.") }
+        if event[ModelField.error.rawValue] != nil { throw WorkspaceError.invalid("The proxy returned a model error. Check the model, credentials and proxy logs.") }
         var result: [ModelEvent] = []
         if style == .responses {
-            let kind=event["type"] as? String
-            if ["response.failed","response.incomplete","error"].contains(kind ?? "") { throw WorkspaceError.invalid("The model request did not complete. Check your ChatGPT usage and connection.") }
-            if kind == "response.output_text.delta", let text=event["delta"] as? String { result.append(.text(text)) }
-            if let response=event["response"] as? [String:Any],let usage=response["usage"] as? [String:Any] {
-                result.append(.usage(input:usage["input_tokens"] as? Int ?? 0,output:usage["output_tokens"] as? Int ?? 0))
+            let kind=(event[ModelField.type.rawValue] as? String).flatMap(ModelStreamEvent.init(rawValue:))
+            if kind == .responseFailed || kind == .responseIncomplete || kind == .error { throw WorkspaceError.invalid("The model request did not complete. Check your ChatGPT usage and connection.") }
+            if kind == .responseOutputTextDelta, let text=event[ModelField.delta.rawValue] as? String { result.append(.text(text)) }
+            if let response=event[ModelField.response.rawValue] as? [String:Any],let usage=response[ModelField.usage.rawValue] as? [String:Any] {
+                result.append(.usage(input:usage[ModelField.inputTokens.rawValue] as? Int ?? 0,output:usage[ModelField.outputTokens.rawValue] as? Int ?? 0))
             }
         } else if style == .openAI {
-            if let choices = event["choices"] as? [[String: Any]], let delta = choices.first?["delta"] as? [String: Any], let text = delta["content"] as? String { result.append(.text(text)) }
-            if let usage = event["usage"] as? [String: Any] {
-                result.append(.usage(input: usage["prompt_tokens"] as? Int ?? 0, output: usage["completion_tokens"] as? Int ?? 0))
+            if let choices = event[ModelField.choices.rawValue] as? [[String: Any]], let delta = choices.first?[ModelField.delta.rawValue] as? [String: Any], let text = delta[ModelField.content.rawValue] as? String { result.append(.text(text)) }
+            if let usage = event[ModelField.usage.rawValue] as? [String: Any] {
+                result.append(.usage(input: usage[ModelField.promptTokens.rawValue] as? Int ?? 0, output: usage[ModelField.completionTokens.rawValue] as? Int ?? 0))
             }
         } else {
-            if let delta = event["delta"] as? [String: Any], let text = delta["text"] as? String { result.append(.text(text)) }
-            if let message = event["message"] as? [String: Any], let usage = message["usage"] as? [String: Any] {
-                result.append(.usage(input: usage["input_tokens"] as? Int ?? 0, output: usage["output_tokens"] as? Int ?? 0))
+            if let delta = event[ModelField.delta.rawValue] as? [String: Any], let text = delta[ModelField.text.rawValue] as? String { result.append(.text(text)) }
+            if let message = event[ModelField.message.rawValue] as? [String: Any], let usage = message[ModelField.usage.rawValue] as? [String: Any] {
+                result.append(.usage(input: usage[ModelField.inputTokens.rawValue] as? Int ?? 0, output: usage[ModelField.outputTokens.rawValue] as? Int ?? 0))
             }
-            if let usage = event["usage"] as? [String: Any] { result.append(.usage(input: usage["input_tokens"] as? Int ?? 0, output: usage["output_tokens"] as? Int ?? 0)) }
+            if let usage = event[ModelField.usage.rawValue] as? [String: Any] { result.append(.usage(input: usage[ModelField.inputTokens.rawValue] as? Int ?? 0, output: usage[ModelField.outputTokens.rawValue] as? Int ?? 0)) }
         }
         return result
     }

@@ -26,8 +26,8 @@ struct MultiDeleteTests {
     }
     @Test func confirmationCountsTheGroupAndOverlappingBranchesOnce() throws {
         let parent=ResourceNode(id:"a",title:"Chat",content:.conversation)
-        let child=ResourceNode(id:"b",parentID:"a",title:"Message",content:.message(role:"user",body:"Hello"))
-        let reply=ResourceNode(id:"c",parentID:"b",title:"Reply",content:.message(role:"assistant",body:"Hi"))
+        let child=ResourceNode(id:"b",parentID:"a",title:"Message",content:.message(role:.user,body:"Hello"))
+        let reply=ResourceNode(id:"c",parentID:"b",title:"Reply",content:.message(role:.assistant,body:"Hi"))
         let other=ResourceNode(id:"d",title:"Command",content:.process(command:"ls"))
         let snapshot=WorkspaceSnapshot(nodes:[parent,child,reply,other])
         let plan=try RemovalSelection(ids:["a","b","d","a"],snapshot:snapshot)
@@ -41,8 +41,8 @@ struct MultiDeleteTests {
     @Test func oneWireCommandDeletesWholeSelectionAndOneUndoRestoresOrder() async throws {
         let engine=try WorkspaceEngine(),session=DaemonSession(engine:engine)
         var ids:[String]=[]
-        for i in 0..<5 { ids.append(try #require(await engine.send(.create(parentID:nil,title:"Message \(i)",content:.message(role:"user",body:"Text"))))) }
-        let child=try #require(await engine.send(.create(parentID:ids[0],title:"Reply",content:.message(role:"assistant",body:"Reply"))))
+        for i in 0..<5 { ids.append(try #require(await engine.send(.create(parentID:nil,title:"Message \(i)",content:.message(role:.user,body:"Text"))))) }
+        let child=try #require(await engine.send(.create(parentID:ids[0],title:"Reply",content:.message(role:.assistant,body:"Reply"))))
         let before=await engine.snapshot()
         let request=WireRequest(id:"group",command:.removeMany(ids:[ids[0],child,ids[2],ids[3]]))
         let reply=await session.handle(try WireCodec.decoder().decode(WireRequest.self,from:WireCodec.encoder().encode(request)))

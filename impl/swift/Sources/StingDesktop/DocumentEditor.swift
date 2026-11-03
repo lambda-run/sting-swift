@@ -22,7 +22,7 @@ final class DocumentEditor {
     init(document:EditableDocument,paneID:String,store:WorkspaceStore,closed:@escaping ()->Void) {
         self.document=document; self.paneID=paneID; self.store=store; self.closed=closed
         scroll.hasVerticalScroller=true; scroll.autohidesScrollers=true; scroll.drawsBackground=false
-        text.identifier=NSUserInterfaceItemIdentifier("sting.document")
+        text.identifier = .stingDocument
         text.isRichText=false; text.font = .monospacedSystemFont(ofSize:12,weight:.regular)
         text.drawsBackground=false; text.textColor = .labelColor; text.insertionPointColor = .systemTeal
         text.string=document.originalText; text.isVerticallyResizable=true; text.isHorizontallyResizable=false

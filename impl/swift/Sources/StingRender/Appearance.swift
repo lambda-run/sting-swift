@@ -1,4 +1,5 @@
 import Foundation
+import StingProtocol
 
 public enum ColorTheme:String,Codable,CaseIterable,Sendable {
     case sting,gruvbox,mirage,atomDark,light,paper,glass
@@ -67,4 +68,22 @@ public struct Appearance:Codable,Equatable,Sendable {
 }
 public extension Ink {
     static func hex(_ value:Int)->Ink { Ink(Double((value>>16)&255)/255,Double((value>>8)&255)/255,Double(value&255)/255) }
+}
+
+public extension ColorTheme {
+    var commandID:CommandID {
+        switch self {
+        case .sting:.themeSting
+        case .gruvbox:.themeGruvbox
+        case .mirage:.themeMirage
+        case .atomDark:.themeAtomDark
+        case .light:.themeLight
+        case .paper:.themePaper
+        case .glass:.themeGlass
+        }
+    }
+    init?(commandID:CommandID) {
+        guard let theme=Self.allCases.first(where:{$0.commandID==commandID}) else { return nil }
+        self=theme
+    }
 }

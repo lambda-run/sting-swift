@@ -12,10 +12,10 @@ public struct ConversationDocument:Codable,Sendable,Equatable {
     public struct Message:Codable,Sendable,Equatable {
         public var id:String
         public var parentID:String?
-        public var role:String
+        public var role:MessageRole
         public var content:[Block]
         public var contextIDs:[String]
-        public var providerFormat:String?
+        public var providerFormat:ProviderFormat?
         public var providerItems:[ActionValue]?
         public var createdAt:Date
         public var text:String { content.compactMap(\.text).joined(separator:"\n") }

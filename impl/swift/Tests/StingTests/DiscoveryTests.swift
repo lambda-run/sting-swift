@@ -77,7 +77,7 @@ struct DiscoveryTests {
             ResourceNode(id:"projects",parentID:"machine",title:"Projects",content:.folder),
             ResourceNode(id:"files",parentID:"machine",title:"User renamed this",content:.folder),
             chat,
-            ResourceNode(id:"answer",parentID:chat.id,title:"Answer",content:.message(role:"assistant",body:"Keep this")),
+            ResourceNode(id:"answer",parentID:chat.id,title:"Answer",content:.message(role:.assistant,body:"Keep this")),
             ResourceNode(id:"project",parentID:"projects",title:"Repository",content:.project(path:"/tmp/untouched"))
         ])
         let originalBytes=try WireCodec.encoder().encode(original)
@@ -149,11 +149,11 @@ struct DiscoveryTests {
         #expect(first.first?.parentID==node.id)
     }
     @Test func newlyRegisteredCommandsReceiveDefaultBindings() throws {
-        let registry=try CommandRegistry(definitions:CommandRegistry.catalog+[CommandDefinition("custom","Custom Action")])
-        let key=try #require(registry.binding(for:"custom"))
+        let registry=try CommandRegistry(definitions:CommandRegistry.catalog+[CommandDefinition(CommandID(rawValue:"custom"),"Custom Action")])
+        let key=try #require(registry.binding(for:CommandID(rawValue:"custom")))
         #expect(key.hasPrefix("cmd+ctrl+alt+"))
-        #expect(registry.resolve(key,scope:.normal)=="custom")
+        #expect(registry.resolve(key,scope:.normal) == CommandID(rawValue:"custom"))
         let disabled=try registry.applying(KeymapDocument(bindings:["custom":""]))
-        #expect(disabled.binding(for:"custom")==nil)
+        #expect(disabled.binding(for:CommandID(rawValue:"custom"))==nil)
     }
 }

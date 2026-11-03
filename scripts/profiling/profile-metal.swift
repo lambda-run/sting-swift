@@ -7,7 +7,7 @@ import StingRender
     @MainActor static func main() throws {
         let count=100_000
         var nodes=[ResourceNode(id:"root",title:"Workspace",content:.workspace)]
-        for i in 0..<count { nodes.append(ResourceNode(id:"n\(i)",parentID:"root",title:"Resource \(i)",content:.message(role:"assistant",body:"Measured content"),metrics:Metrics(tokens:i%100,memoryBytes:1024))) }
+        for i in 0..<count { nodes.append(ResourceNode(id:"n\(i)",parentID:"root",title:"Resource \(i)",content:.message(role:.assistant,body:"Measured content"),metrics:Metrics(tokens:i%100,memoryBytes:1024))) }
         let snapshot=WorkspaceSnapshot(nodes:nodes),index=WorkspaceIndex(snapshot)
         var state=CanvasState(); state.sidebar=false; state.selectedID="n0"
         state.panes = .leaf(Pane(id:"tree",content:.tree))

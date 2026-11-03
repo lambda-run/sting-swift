@@ -59,9 +59,9 @@ struct VoiceAndConfirmationTests {
     @Test func confirmationKeysAreScopedRemappableAndEscapeAlwaysCancels() throws {
         let registry=try CommandRegistry(definitions:CommandRegistry.catalog)
         #expect(registry.resolve("y",scope:.normal)==nil)
-        #expect(registry.resolve("y",scope:.confirmation)=="confirmYes")
+        #expect(registry.resolve("y",scope:.confirmation) == .confirmYes)
         let remapped=try registry.applying(KeymapDocument(bindings:["confirmYes":"a","confirmNo":"b"]))
-        let keys=ConfirmationKeys(affirmative:1,negative:0,affirmativeKey:remapped.binding(for:"confirmYes"),negativeKey:remapped.binding(for:"confirmNo"))
+        let keys=ConfirmationKeys(affirmative:1,negative:0,affirmativeKey:remapped.binding(for:.confirmYes),negativeKey:remapped.binding(for:.confirmNo))
         #expect(keys.choice(for:"A")==1)
         #expect(keys.choice(for:"b")==0)
         #expect(keys.choice(for:"y")==nil)

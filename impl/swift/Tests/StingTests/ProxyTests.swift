@@ -46,7 +46,7 @@ struct ProxyTests {
         let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
         let provider = ProxyModelProvider(endpoint: ProxyEndpoint(baseURL: "https://fixture.invalid/v1", model: "fixture", style: style), session: session)
         var text = ""; var tokens = 0
-        for try await event in provider.stream([ChatTurn(role: "user", content: "test")]) {
+        for try await event in provider.stream([ChatTurn(role:.user, content: "test")]) {
             switch event { case .text(let value): text += value; case .usage(let input, let output): tokens += input + output; case .toolCall,.providerItems:break }
         }
         #expect(text == (style == .anthropic ? "Hello Claude ✓" : "Hello ChatGPT ✓"))

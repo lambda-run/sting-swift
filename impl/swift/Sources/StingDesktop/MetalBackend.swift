@@ -313,11 +313,11 @@ final class MetalBackend: NSObject, MTKViewDelegate {
         guard let texture=upload(context) else { return nil }
         if imageCache.count>30 { imageCache.removeAll() }; imageCache[path]=texture; return texture
     }
-    private func iconTexture(_ id:String,size:Double,scale:Double)->(any MTLTexture)? {
+    private func iconTexture(_ id:IconName,size:Double,scale:Double)->(any MTLTexture)? {
         let key="icon|\(id)|\(size)|\(scale)"
         if let texture=textCache[key] { return texture }
-        let names=["workspace":"square.stack.3d.up","project":"folder.badge.gearshape","machine":"laptopcomputer","folder":"folder","agent":"cpu","conversation":"bubble.left.and.bubble.right","message":"text.bubble","process":"terminal","artifact":"doc","note":"doc.text","send":"arrow.up","stop":"stop.fill","add":"plus","close":"xmark","chevronDown":"chevron.down","chevronRight":"chevron.right","chart":"chart.bar","shield":"checkmark.shield","hand":"hand.raised","check":"checkmark","microphone":"mic","search":"magnifyingglass","settings":"gearshape","bell":"bell","refresh":"arrow.counterclockwise"]
-        guard let image=NSImage(systemSymbolName:names[id] ?? "square",accessibilityDescription:id),
+        let names:[IconName:String]=[.workspace:"square.stack.3d.up",.project:"folder.badge.gearshape",.machine:"laptopcomputer",.folder:"folder",.agent:"cpu",.conversation:"bubble.left.and.bubble.right",.message:"text.bubble",.process:"terminal",.artifact:"doc",.note:"doc.text",.send:"arrow.up",.stop:"stop.fill",.add:"plus",.close:"xmark",.chevronDown:"chevron.down",.chevronRight:"chevron.right",.chart:"chart.bar",.shield:"checkmark.shield",.hand:"hand.raised",.check:"checkmark",.microphone:"mic",.search:"magnifyingglass",.settings:"gearshape",.bell:"bell",.refresh:"arrow.counterclockwise"]
+        guard let image=NSImage(systemSymbolName:names[id] ?? "square",accessibilityDescription:id.rawValue),
               let cg=image.cgImage(forProposedRect:nil,context:nil,hints:nil) else { return nil }
         let pixels=max(1,Int(ceil(size*scale)))
         guard let context=CGContext(data:nil,width:pixels,height:pixels,bitsPerComponent:8,bytesPerRow:pixels*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue),let data=context.data else { return nil }
