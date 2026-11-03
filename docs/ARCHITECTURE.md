@@ -81,6 +81,8 @@ The root contains build entry points, source/config/assets, specifications and d
 
 ## Identity ownership
 
+Prefer guard clauses for missing prerequisites and early `continue` for skipped loop entries, leaving the main path flat. Keep short optional side effects as `if` statements. Preserve cleanup and notifications with `defer` when introducing early exits; do not turn a local branch into an exit from the entire operation.
+
 Use `MessageRole` across stored messages, conversation exports and model turns. Translate its raw value only while serializing. `ProviderFormat` is the portable format identity; the model adapter aliases it as `ProxyStyle`.
 
 `CommandID` and `MachineAddress` are open typed values, because plugins and SSH hosts are not a fixed list. `HitAction` and `IconName` are closed render vocabularies shared by producers and consumers. A display title is never a dispatch key. `NoticeKey` owns approval/operation deduplication; `PreferenceKey` owns persistent setting keys. Existing raw JSON values remain unchanged.

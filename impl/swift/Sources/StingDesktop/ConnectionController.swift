@@ -56,25 +56,25 @@ final class ConnectionController:SurfaceWindowController {
         button(&list,Rect(146,421,135,35),"Load models",.load)
         button(&list,Rect(width-182,421,158,35),"Use connection",.use,primary:true)
         MarkdownRenderer().draw(markdown:status,in:Rect(10,474,width-20,88),into:&list)
-        if let popup {
-            let choices:[(id:String,title:String)]
-            switch popup {
-            case .connection: choices=ConnectionPreset.allCases.map { ($0.rawValue,$0.title) }
-            case .protocol: choices=ProviderFormat.allCases.map { ($0.rawValue,$0.title) }
-            default: choices=Array(models.prefix(6)).map { ($0,$0) }
-            }
-            let y=popup == .connection ? 188.0:popup == .protocol ? 240.0:396.0
-            let startY=min(y,height-Double(choices.count)*29-12)
-            list.fill(Rect(146,startY,width-170,Double(choices.count)*29),.panel)
-            for (i,value) in choices.enumerated() {
-                let row=Rect(146,startY+Double(i)*29,width-170,29)
-                list.text(value.title,158,row.y+7,row.width-20,size:12)
-                list.hits.append(HitRegion(row,.choose,popup.rawValue+"|"+value.id))
-            }
+        guard let popup else { return }
+        let choices:[(id:String,title:String)]
+        switch popup {
+        case .connection: choices=ConnectionPreset.allCases.map { ($0.rawValue,$0.title) }
+        case .protocol: choices=ProviderFormat.allCases.map { ($0.rawValue,$0.title) }
+        default: choices=Array(models.prefix(6)).map { ($0,$0) }
+        }
+        let y=popup == .connection ? 188.0:popup == .protocol ? 240.0:396.0
+        let startY=min(y,height-Double(choices.count)*29-12)
+        list.fill(Rect(146,startY,width-170,Double(choices.count)*29),.panel)
+        for (i,value) in choices.enumerated() {
+            let row=Rect(146,startY+Double(i)*29,width-170,29)
+            list.text(value.title,158,row.y+7,row.width-20,size:12)
+            list.hits.append(HitRegion(row,.choose,popup.rawValue+"|"+value.id))
         }
     }
     override func handle(_ hit:HitRegion) {
         guard !busy else { return }
+        defer { invalidate() }
         switch hit.action {
         case .signin: signIn()
         case .claude:
@@ -84,27 +84,26 @@ final class ConnectionController:SurfaceWindowController {
             NSWorkspace.shared.open(URL(string:"https://console.anthropic.com/settings/keys")!)
         case .connection,.protocol,.models: popup=popup==hit.action ? nil:hit.action
         case .choose:
+            defer { popup=nil }
             let values=hit.value.split(separator:"|",maxSplits:1).map(String.init)
-            if values.count==2 {
-                switch HitAction(rawValue:values[0]) {
-                case .connection:
-                    guard let preset=ConnectionPreset(rawValue:values[1]) else { break }
-                    connection=preset; usePlan=false; models=[]; modelField.stringValue=""; keyField.stringValue=""
-                    style=preset.format
-                    if let baseURL=preset.baseURL { endpointField.stringValue=baseURL }
-                    status=preset == .openRouter ? "Enter your OpenRouter key, load models, then choose a model. Tool support depends on the selected model.":"Enter an endpoint, credentials and model."
-                case .protocol:
-                    if let format=ProviderFormat(rawValue:values[1]) { style=format }
-                case .models: modelField.stringValue=values[1]
-                default: break
-                }
+            guard values.count==2 else { return }
+            switch HitAction(rawValue:values[0]) {
+            case .connection:
+                guard let preset=ConnectionPreset(rawValue:values[1]) else { return }
+                connection=preset; usePlan=false; models=[]; modelField.stringValue=""; keyField.stringValue=""
+                style=preset.format
+                if let baseURL=preset.baseURL { endpointField.stringValue=baseURL }
+                status=preset == .openRouter ? "Enter your OpenRouter key, load models, then choose a model. Tool support depends on the selected model.":"Enter an endpoint, credentials and model."
+            case .protocol:
+                guard let format=ProviderFormat(rawValue:values[1]) else { return }
+                style=format
+            case .models: modelField.stringValue=values[1]
+            default: break
             }
-            popup=nil
         case .load: loadModels()
         case .use: connect()
         default: popup=nil
         }
-        invalidate()
     }
     private func setStatus(_ value:String) { status=value; invalidate() }
     private func signIn() {
@@ -121,10 +120,12 @@ final class ConnectionController:SurfaceWindowController {
                 try await store.useChatGPT(model:modelField.stringValue)
                 close(); NSApp.activate(ignoringOtherApps:true)
             } catch {
-                if store.chatGPTEmail != nil {
-                    usePlan=true; connection = .chatGPT; endpointField.stringValue="https://api.openai.com/v1"
-                    setStatus("Sign-in is saved. \(error.localizedDescription) Retry Load models; you do not need to sign in again.")
-                } else { setStatus(error.localizedDescription) }
+                guard store.chatGPTEmail != nil else {
+                    setStatus(error.localizedDescription)
+                    return
+                }
+                usePlan=true; connection = .chatGPT; endpointField.stringValue="https://api.openai.com/v1"
+                setStatus("Sign-in is saved. \(error.localizedDescription) Retry Load models; you do not need to sign in again.")
             }
         }
     }

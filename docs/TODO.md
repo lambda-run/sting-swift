@@ -4,6 +4,8 @@ Updated 2026-11-03. Checked means implemented with evidence below; pending visua
 
 ## Current follow-through
 
+- [x] Early-return pass through conversation continuation, execution-location traversal, connection choices and notification/selection handling. Guards keep the main path flat; deferred popup cleanup and redraw preserve behavior. Existing focused regression suites reused.
+
 - [x] App-wide typed-identity pass: message roles, command IDs, UI hits/icons, provider formats/events/fields, connection choices, settings, machine addresses and notification keys. Existing wire values preserved; removed dead string-mode submission. Verification recorded in REVIEW.md.
 - [x] Reviewed architecture; canonical built-in action names/titles, notification actions and resize commands now live in the protocol module. Rewrote the architecture map and recorded remaining string-dispatch/coordinator debt in REVIEW.md. One developer runner replaces five repeated compilation wrappers; scripts grouped by purpose.
 

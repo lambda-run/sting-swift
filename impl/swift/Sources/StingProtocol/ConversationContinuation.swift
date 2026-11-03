@@ -23,12 +23,13 @@ public enum ConversationContinuation {
             }
             return current
         }
-        if case .message(let role,_)=selected.content,role == .user {
-            let answers=messages(id).filter {
-              if case .message(let role,_)=$0.content { return role == .assistant && $0.status != .running }; return false }
-            if answers.count==1 { return answers[0].id }
+        guard case .message(.user,_)=selected.content else { return id }
+        let answers=messages(id).filter {
+            guard case .message(.assistant,_)=$0.content else { return false }
+            return $0.status != .running
         }
-        return id
+        guard answers.count==1 else { return id }
+        return answers[0].id
     }
 
     private static func latestMessage(from root:String,snapshot:WorkspaceSnapshot)->String {

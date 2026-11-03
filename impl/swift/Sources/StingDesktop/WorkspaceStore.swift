@@ -29,12 +29,11 @@ final class WorkspaceStore {
         guard next != treeSelection else { return }
         let previous=treeSelection.focus
         treeSelection=next
-        if let selectedID,selectedID != previous {
-            if NSApp.isActive { updateInbox { $0.markResourceRead(selectedID) } }
-            if selectedID==attentionNodeID { attentionNodeID=nil; attentionReason=nil }
-            if case .artifact = snapshot.node(selectedID)?.content { Task { await discover(selectedID) } }
-        }
-        notify()
+        defer { notify() }
+        guard let selectedID,selectedID != previous else { return }
+        if NSApp.isActive { updateInbox { $0.markResourceRead(selectedID) } }
+        if selectedID==attentionNodeID { attentionNodeID=nil; attentionReason=nil }
+        if case .artifact = snapshot.node(selectedID)?.content { Task { await discover(selectedID) } }
     }
     var highlightedID: String? { didSet { if highlightedID != oldValue { notify() } } }
     var secondaryID: String?
@@ -80,9 +79,11 @@ final class WorkspaceStore {
     func openNotice(_ notice:WorkspaceNotice) {
         updateInbox { $0.markRead(notice.id) }
         if notice.key==activeApprovalKey,!notice.resolved,let approvalWindow { approvalWindow.showWindow(nil); return }
-        if let resourceID=notice.resourceID,snapshot.node(resourceID) != nil {
-            selectedID=resourceID; onViewKind?(.automatic)
-        } else if notice.kind == .error { onError?(notice.detail) }
+        guard let resourceID=notice.resourceID,snapshot.node(resourceID) != nil else {
+            if notice.kind == .error { onError?(notice.detail) }
+            return
+        }
+        selectedID=resourceID; onViewKind?(.automatic)
     }
     func isActionable(_ notice:WorkspaceNotice)->Bool {
         guard notice.kind == .approval,!notice.resolved else { return false }
@@ -93,14 +94,16 @@ final class WorkspaceStore {
         guard !selected.isEmpty else { return }
         Task {
             for notice in selected {
-                if notice.key==activeApprovalKey { approvalResponse?(approved) }
-                else if let request=(snapshot.hostRequests ?? []).first(where:{notice.key == .approval($0.id)}) {
-                    do {
-                        try await engine.answerHostRequest(id:request.id,approved:approved)
-                        snapshot.hostRequests?.removeAll { $0.id==request.id }
-                        updateInbox { $0.resolve(key:notice.key) }
-                    } catch { self.error=error.localizedDescription }
+                if notice.key==activeApprovalKey {
+                    approvalResponse?(approved)
+                    continue
                 }
+                guard let request=(snapshot.hostRequests ?? []).first(where:{notice.key == .approval($0.id)}) else { continue }
+                do {
+                    try await engine.answerHostRequest(id:request.id,approved:approved)
+                    snapshot.hostRequests?.removeAll { $0.id==request.id }
+                    updateInbox { $0.resolve(key:notice.key) }
+                } catch { self.error=error.localizedDescription }
             }
         }
     }
