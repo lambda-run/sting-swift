@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "bindings": {
+    "focus": "i",
+    "split": "cmd+d",
+    "splitDown": "cmd+alt+d",
+    "palette": "cmd+k"
+  }
+}

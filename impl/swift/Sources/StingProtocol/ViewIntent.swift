@@ -1,0 +1,71 @@
+import Foundation
+
+public enum SlotValueType:String,Codable,Sendable {
+    case enumeration,integer,decimal,bytes,rate,text,resource
+}
+public struct SlotDefinition:Codable,Sendable {
+    public let id:String
+    public let title:String
+    public let valueType:SlotValueType
+    public let unit:String?
+    public init(id:String,title:String,valueType:SlotValueType,unit:String?=nil) {
+        self.id=id; self.title=title; self.valueType=valueType; self.unit=unit
+    }
+    public var typeLabel:String { unit ?? valueType.rawValue }
+}
+public enum MetricColumn: String, Codable, CaseIterable, Sendable {
+    case status,tokens,tps,ram,cpu,bandwidth,processes,ports,download,upload,cpuUser,cpuSystem,frequency
+    public var title:String {
+        switch self {
+        case .status: "STATUS"
+        case .tokens: "TOKENS"
+        case .tps: "TOK/S"
+        case .ram: "RAM"
+        case .cpu: "CPU"
+        case .bandwidth: "BANDWIDTH"
+        case .processes: "PROCS"
+        case .ports: "PORTS"
+        case .download: "DOWNLOAD"
+        case .upload: "UPLOAD"
+        case .cpuUser: "USER CPU"
+        case .cpuSystem: "SYSTEM CPU"
+        case .frequency: "FREQUENCY"
+        }
+    }
+    public var definition:SlotDefinition {
+        let type:SlotValueType
+        let unit:String?
+        switch self {
+        case .status: type = .enumeration; unit=nil
+        case .tokens: type = .integer; unit="tokens"
+        case .tps: type = .rate; unit="tokens/s"
+        case .ram: type = .bytes; unit=nil
+        case .cpu,.cpuUser,.cpuSystem: type = .decimal; unit="percent"
+        case .bandwidth,.download,.upload: type = .rate; unit="bytes/s"
+        case .frequency: type = .decimal; unit="Hz"
+        case .processes,.ports: type = .integer; unit="count"
+        }
+        return SlotDefinition(id:rawValue,title:title,valueType:type,unit:unit)
+    }
+}
+public struct ViewIntent: Codable, Sendable {
+    public let action:String
+    public let scope:String
+    public let columns:[MetricColumn]
+    public init(columns:[MetricColumn]) { action="set_columns"; scope="selected"; self.columns=columns }
+    public static func parse(_ text:String)->ViewIntent? {
+        let text=text.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
+        guard text.hasPrefix("show ") || text.hasPrefix("columns ") else { return nil }
+        let words=Set(text.components(separatedBy:CharacterSet.alphanumerics.inverted))
+        let aliases:[MetricColumn:Set<String>]=[
+            .cpu:["cpu"],.ram:["ram","memory"],.bandwidth:["bandwidth","bw","bbw"],
+            .processes:["processes","procs"],.ports:["ports"],.tps:["tps","throughput"],.tokens:["tokens"],.status:["status"],.download:["download","rx"],.upload:["upload","tx"],.cpuUser:["user"],.cpuSystem:["system"],.frequency:["frequency","ghz"]]
+        let columns=MetricColumn.allCases.filter { !(aliases[$0] ?? []).isDisjoint(with:words) }
+        return columns.isEmpty ? nil:ViewIntent(columns:columns)
+    }
+    public func validate() throws {
+        guard action=="set_columns",scope=="selected",!columns.isEmpty,columns.count<=13,Set(columns).count==columns.count else {
+            throw WorkspaceError.invalid("Invalid view intent")
+        }
+    }
+}

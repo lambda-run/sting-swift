@@ -1,0 +1,19 @@
+.build/
+dist/
+.swiftpm/
+.sting/
+*.zip
+.DS_Store
+
+.models/
+
+# Private research and local credentials never belong to the repository.
+.private/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Regenerable icon-size intermediates; the shipping .icns is committed.
+assets/brand/*.iconset/
