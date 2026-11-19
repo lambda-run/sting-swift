@@ -1,0 +1,23 @@
+sequenceDiagram
+    box transparent Frontend
+        actor Customer
+        participant UI as Checkout screen
+    end
+    box rgb(40,60,80) Backend
+        participant API
+        participant Billing
+    end
+    Customer->>UI: Pay
+    UI->>+API: Complete checkout
+    par Audit
+        API->>Billing: Record attempt
+    and Authorize
+        API->>+Billing: Charge payment
+        Billing-->>-API: Approved
+    end
+    critical Save receipt
+        API->>API: Commit transaction
+    option Storage unavailable
+        API-->>UI: Retry later
+    end
+    API-->>-UI: Success

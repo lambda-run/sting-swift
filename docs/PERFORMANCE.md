@@ -1,5 +1,39 @@
 # Tree performance, 2026-11-02
 
+## Desktop input and scrolling follow-up, November 9
+
+A live five-second sample reproduced roughly 148% process CPU. Restored resource
+panes bypassed the session notebook preparer and reconstructed conversation and
+terminal layouts on every redraw. Preparation now covers every visible automatic
+conversation pane, uses an independent cache per pane, and defers first parsing
+off the UI actor. A visible unread-notification avatar also requested frames
+indefinitely. It now pulses for three seconds on new attention, then retains its
+static indicator without scheduling continuous workspace redraws.
+
+After rebuilding and restarting the same workspace with the transport changes
+below, a settled process reading at 27 seconds was 1.4% CPU. This is a point-in-time
+reading, not a sustained energy-impact measurement or a scrolling frame-rate result.
+
+Large daemon replies additionally rescanned all accumulated bytes for each pipe
+chunk. Framing now searches only unscanned bytes. Conditional polling with
+`knownRevision` omits unchanged snapshots at the transport boundary; legacy reads
+and commands retain full snapshots. Font objects are cached, and Markdown rows
+without inline code backgrounds or links skip redundant per-frame glyph-offset
+measurement. Wrapped prompts retain their literal selection text.
+
+`scripts/profiling/profile-chat-scroll.swift` exercises 220 warmed CPU layout
+frames of a rich conversation. A debug-module comparison on this Mac measured
+6.699 ms versus 4.667 ms median; p95 varied from 8.313 ms to 12.978 ms under
+concurrent system work. These are CPU layout observations, excluding GPU work,
+input delivery and presentation; they do not establish smooth scrolling at a
+particular frame rate. Physical microphone input was separately confirmed by
+the user, with waveform movement after about one second.
+
+The focused 53-test run covers SVG modes and selection, restored-pane preparation,
+rich text, speech, notifications, fragmented large daemon replies, conditional
+polling and daemon persistence. `scripts/checks/check-svg-preview.swift` exports
+the four SVG modes using the real image decoder and Metal renderer.
+
 Measured on this Mac using generated resource trees. These numbers describe this
 renderer workload; they do not establish throughput for huge model histories,
 network transport or concurrent processes.
@@ -93,3 +127,312 @@ p95 CPU layout**, with at most 41 selectable lines per frame in an 800-point
 viewport. This is cached CPU layout only, excluding initial parsing, GPU submission,
 window compositing and incoming snapshot decoding. It is not a measured end-to-end
 frame-rate guarantee, and the running old app has not been restarted to reprofile.
+
+## Concurrency follow-through, November 4
+
+The actor review's persistence, filesystem, notebook invalidation and pipe findings
+are implemented. The full regression suite passed **199 tests in 36 suites**.
+Coverage includes a deliberately blocked file queue while snapshots remain
+readable, ordered durable commits, competing edits with conflict checks, grouped
+Trash/Undo, slow pipe consumers, cancellation under write backpressure, UTF-8
+framing and output drained before process exit. Existing separate-daemon persistence
+and slow-discovery/independent-snapshot checks also pass.
+
+`zsh scripts/dev.sh profile notebook` uses optimized production modules and the
+actual `NotebookPreparer`, with 100,000 output lines and 120 scrolling frames:
+
+| Measurement | Result |
+| --- | ---: |
+| Cold notebook preparation | 56.502 ms |
+| 120 metrics-only updates | 1 total preparation; no rebuild |
+| Metrics-only preparation lookup, p95 | 0.018 ms |
+| Cached scrolling CPU layout, p50 / p95 | 0.041 / 0.045 ms |
+| Maximum selectable output lines in one frame | 41 |
+
+`zsh scripts/dev.sh profile workspace 1000 10000 100000`:
+
+| Resources | Index | Projection | Cached frame p95 | Peak process RSS |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 0.85 ms | 1.53 ms | 0.169 ms | 10 MiB |
+| 10,000 | 4.36 ms | 9.15 ms | 0.105 ms | 44 MiB |
+| 100,000 | 45.41 ms | 106.90 ms | 0.086 ms | 461 MiB |
+
+These are isolated CPU benchmarks, excluding GPU submission, window compositing,
+network delay and full snapshot transfer/decoding. The resource benchmark retains
+its synthetic dataset and index in one process; its RSS is not a measured desktop
+app baseline. The high 100,000-resource memory/projection cost is still actionable:
+full snapshots and first structural projection remain scaling limits. No claim of
+smooth end-to-end 100,000-resource interaction is made. Physical typing/scrolling
+with multiple live servers remains to be checked after relaunch.
+
+## Resource-use follow-up, November 5
+
+Measured optimized production modules with the existing isolated profiles. No
+production app was launched, quit, or changed during measurement. These are
+workload baselines, not an idle desktop-app memory figure or a comparison with
+other products. The process inventory showed no running Sting process when the
+live baseline was attempted.
+
+### Tree and transcript
+
+`zsh scripts/dev.sh profile workspace 1000 10000 100000`:
+
+| Resources | Index | Row projection | Cached CPU frame p50 / p95 | Validation | Peak RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 0.41 ms | 0.75 ms | 0.079 / 0.156 ms | 0.28 ms | 10 MiB |
+| 10,000 | 4.34 ms | 8.99 ms | 0.090 / 0.100 ms | 3.25 ms | 44 MiB |
+| 100,000 | 44.57 ms | 97.03 ms | 0.072 / 0.081 ms | 35.10 ms | 461 MiB |
+
+This run retained all preceding sizes in one process. A separate invocation of
+the compiled profile with only 100,000 resources peaked at **416 MiB**, with
+45.75 ms index preparation, 128.08 ms projection and 0.087 ms cached-frame p95.
+Its total process time was 0.17 s user + 0.07 s system over 0.30 s elapsed. Every
+cached frame emitted 173 draw commands and 30 hit regions, independent of the
+100,000 offscreen rows. The structural preparation cost and retained-memory cost
+are substantial even though viewport drawing is small.
+
+The isolated `profile notebook` process, with 100,000 output lines, measured:
+
+| Measurement | Result |
+| --- | ---: |
+| Cold preparation | 52.594 ms |
+| Metrics-only updates | 120 updates; 1 total content preparation |
+| Metrics-only lookup p95 | 0.019 ms |
+| Cached CPU frame p50 / p95 | 0.044 / 0.048 ms |
+| Maximum selectable output lines per frame | 41 |
+| Peak process RSS | 26.1 MiB |
+
+Run-to-run scheduling varies: an earlier run during other build work reached
+0.286 ms cached-frame p95. Neither number measures native text editing, network
+requests, GPU submission, or visual presentation latency.
+
+### Metal and host collection
+
+`zsh scripts/dev.sh profile metal` uses the real Metal encoder at 1200×800 with
+100,000 resource nodes. The cold frame took **87.433 ms**; 30 subsequent frames
+measured **1.788 ms p50 / 2.711 ms p95**. Peak process RSS was **451.2 MiB** and
+total process time was 0.17 s user + 0.09 s system over 0.38 s elapsed. These
+figures include synchronous image readback and the retained synthetic tree;
+they are not an onscreen FPS or pure GPU-time measurement. GPU access was needed
+outside the restricted harness environment; the first restricted attempt
+reported Metal unavailable.
+
+A temporary optimized probe called the actual `MacMetrics` actor six times,
+one second apart. Calls without a listening-port scan took **1.6–12.7 ms**;
+the two calls that also ran the existing `lsof` collector took **53–138 ms**.
+The process peaked at **8.4 MiB**, using 0.04 s user + 0.07 s system over
+6.08 s elapsed. This short probe includes waits and collector subprocess work;
+it does not establish steady-state app CPU or energy use. The slow port scan is
+already off the UI actor and runs every fifth sample.
+
+### Concrete idle-work fix and remaining limits
+
+The desktop's Metal view is paused between invalidations, but identical daemon
+snapshots were still forwarded every 300 ms. Each one made the desktop rebuild
+its index and invalidate the window. The client now forwards a snapshot only
+when its revision advances. Successful unchanged replies still clear transport
+errors and return their requested data. Engine metrics, output, edits and host
+requests increment the revision, so their changes remain visible.
+
+A real-daemon regression runs with monitoring disabled, waits through unchanged
+polls, creates a resource, then waits through another poll. It expects exactly
+the initial revision and the new revision. This tests the actual pipe/client
+path rather than a duplicate copy of the condition. The reduction is in repeated
+indexing and UI invalidation; JSON replies are still transmitted and decoded.
+The focused daemon, concurrency and asynchronous pipe checks passed: **12 tests
+in 3 suites**. The callback-listener test needed loopback access; the first
+restricted run was blocked by the environment, then the same checks passed with
+that access available.
+
+The next resource-use priorities are snapshot deltas or revision-aware replies,
+large-tree structural preparation and text-texture cache churn while metrics
+change. Glass adds a separate screen-capture/GPU-filter workload at up to 60 fps
+per distinct backdrop layer. That workload and active dictation still need a
+live-app measurement; the offscreen Metal profile does not exercise either.
+
+Glass now keeps captured frames on the GPU: a CVMetalTextureCache imports the
+capture IOSurface, an MPSImageGaussianBlur compute pass applies the radius, and
+a CAMetalLayer presents the completed texture. No CGImage conversion or CPU
+readback occurs in the live path. Capture is capped at 60 fps. A display link
+runs at the display refresh rate in common run-loop modes, repositions the
+retained full-display layer, and flushes changed crop transactions while AppKit
+tracks a window drag. This requires neither another capture nor foreground
+content invalidation. One in-flight filter and a newest-frame-only channel
+bound the work; radius changes replace pending work instead of queuing filters.
+
+The November 6 build and native checks passed. `dev.sh check backdrop` exercises
+zero-radius copying, progressively softer Gaussian edges, full opacity including
+display edges, and the IOSurface-to-Metal path. `dev.sh check glass` exercises
+Reset/slider feedback and moves a window in both axes while pumping only the
+event-tracking run loop, without another capture frame. These checks verify
+correctness and scheduling, not end-to-end drag latency or power consumption.
+
+A native drag on November 6 exposed a different bottleneck: across a 3.29-second
+trace, the Window Server changed the window position about **102 times/sec**,
+while AppKit's cached `NSWindow.frame` and the backdrop changed only **9.4
+times/sec**. Raising the display-link frequency could not correct stale input.
+During a mouse drag the backdrop now queries public Window Server metadata for
+its own window, converts that position into AppKit coordinates, and preserves
+the view's inset. It continues using live coordinates after release until
+AppKit catches up. Idle windows do not perform these metadata queries.
+`dev.sh check backdrop-drag` exercises the actual `performDrag` handoff with a
+synthetic texture and reports measured position-update rates; the earlier
+`setFrameOrigin` check does not reproduce that handoff. In a second native drag
+with the correction, the backdrop updated **100.3 times/sec** while Window
+Server updated **96.8 times/sec** and AppKit still updated **10.0 times/sec**.
+The separately sampled update counts can differ slightly because each reads
+positions at a different instant. The first trace's p95 crop-origin error was
+81.4 points; the corrected trace's was 0 points. These are isolated native-drag
+measurements with a retained synthetic texture, not a full capture/power profile.
+
+
+
+## Dictation latency and history encoding, November 5
+
+The integrated regression run passed **260 tests in 47 suites**
+(`/tmp/sting-integrated-nov5.log`). The physical installed-app input/drag checks
+are in progress and are not included in this result.
+
+A separate optimized probe of the installed Parakeet adapter measured model load
+plus warmup at **8.5845 seconds**, followed by these predictions on prefixes of
+the same reference speech recording (`/tmp/sting-voice-warm-timing.log`):
+
+| Audio duration | Warm inference | Recognized text |
+| ---: | ---: | --- |
+| 0.5 s | 0.4116 s | Stinky |
+| 1.0 s | 0.4211 s | Sting keeps my work. |
+| 1.5 s | 0.4253 s | Sting keeps my workspace connected. |
+| 1.8819 s | 0.4246 s | Sting keeps my workspace connected. |
+
+Short partial hypotheses can be wrong and are replaced, not appended. The
+preview tick is now 0.5 seconds; adding the measured inference time suggests
+roughly **0.9 seconds** for a first warm hypothesis. This estimate excludes
+microphone startup, input-device buffering, scheduling and UI presentation.
+It is not an instant-response claim or a physical end-to-end measurement.
+Model preparation starts when voice is enabled and microphone access is already
+authorized. Cold first use can still include compilation/loading latency.
+
+The decoder reads Float tensors directly to avoid repeated scalar boxing on
+that path. It still performs repeated batch predictions and commits 10-second
+segments. Cross-boundary speech quality and sustained concurrent inference must
+be checked separately; this probe does not validate either.
+
+Final text is delivered before background history encoding. The actor-owned
+recording path streams temporary CAF and encodes native AAC/M4A using bounded
+PCM chunks on a utility queue. AVFoundation selects the supported bitrate; no
+fixed 64-kbit/s assumption is made. Eleven focused history/live-transcription
+checks passed, including a two-second 16-kHz fixture decoded to **32,000 frames**
+with **26,539 bytes** of M4A. This is one duration/signal fixture, not a general
+compression ratio. History does not auto-attach audio to a message. Legacy CAF
+history remains readable; temporary capture is retained if saving fails.
+Retention and orphan-file reconciliation remain outstanding.
+
+## Optional frame overlay, November 5
+
+Open the command palette and run **Debug: Toggle FPS Counter**. The overlay
+reports actual submitted frames per second and mean CPU preparation/encoding
+time over a minimum one-second window. It does not measure GPU execution or
+display presentation latency. It is off by default; enabling it schedules up to
+60 redraws per second so an otherwise idle, on-demand renderer can be measured.
+Turn it off before measuring normal idle power/resource use.
+
+## Desktop launch profile, November 6
+
+The packaged app now supports `STING_PROFILE_STARTUP=1`. Fixed-name timings cover
+process entry, AppKit readiness, settings, daemon startup, export validation,
+snapshot receipt/indexing, view construction, window ordering, and Metal frame
+presentation callbacks. No conversation contents, paths, credentials or prompts
+are included in trace events. Presentation callbacks measure delivery after GPU
+presentation, not physical display response time.
+
+Reproduce from an unlocked macOS desktop:
+
+```sh
+make build
+python3 scripts/profiling/profile-startup.py \
+  --workspace "$HOME/Library/Application Support/Sting/workspace.json" \
+  --runs 5 --output .build/profiling/startup.json
+```
+
+The script creates private disposable copies of state, settings and chat exports.
+Provider reconnection, file-access grant restoration and automatic discovery are
+disabled for these runs; Keychain account loading and voice initialization remain
+in the app launch path. It ends each isolated app after a workspace frame is
+presented and its daemon has been shut down. It never opens the live workspace for
+writing. These are fresh processes with warm OS caches, not cold-boot or network
+measurements. Runs were taken while other desktop work was active.
+
+Measured with the same 547-resource, approximately 800-KiB saved workspace:
+
+| Measurement, median | Original debug (3 runs) | Indexed exports/shared graphics/deferred voice, debug (5 runs) | Final release (5 runs) |
+| --- | ---: | ---: | ---: |
+| First presented frame from process spawn | 552 ms | 463 ms | 418 ms |
+| First presented workspace frame from process spawn | 1,231 ms | 608 ms | 512 ms |
+| Chat export validation/generation interval | 784 ms | 9.5 ms | 5.0 ms |
+
+The final release also receives and indexes snapshots outside the UI actor while
+the window is being constructed. Only publishing UI state runs on the main actor.
+The original-versus-intermediate debug comparison keeps compiler optimization
+constant; the final column combines code changes and release compilation.
+
+The first launch of the newly built final binary took **1,334 ms** to present the
+workspace; the next four took **488–554 ms**. This is not yet an instant-launch
+result. First-use graphics setup remains significant: view construction took
+roughly 140–180 ms on repeat launches and 542 ms in the first run. Precompiled
+shaders and further first-frame work should be measured next. The optional Metal
+compiler component is absent on this development host; it was not downloaded or
+added as a runtime dependency.
+
+Changes retain private-file checks, export conflict detection, ordered state
+delivery and daemon-owned approvals. One immutable set of GPU pipelines and the
+white texture is shared per device; per-window content caches remain independent.
+Voice setup starts after first presentation or when explicitly requested. Normal
+macOS packaging now defaults to release; `make debug` remains available.
+
+Validation: 32 focused conversation, tool-action and daemon-security tests passed,
+including nested/implicit chat boundaries and external-edit protection. The native
+settings/Metal check passed migration, 40 ordered edits, preview/save, file-to-UI
+updates, recovery, restart, and opacity rendering. Evidence is in the ignored
+`.build/profiling/startup-{baseline-debug,optimized-debug,final-release}.json` files.
+
+## Live FPS investigation, November 9
+
+A three-second native `sample` of the running signed release app showed repeated
+fallback transcript rendering (`RendererRegistry.drawNatural` → `Notebook.draw`,
+`Notebook.height` → `MarkdownLayout`/Core Text) dominating main-thread work. The
+process snapshot showed one Sting instance, about 71% CPU. Chrome and WindowServer
+were also busy; this is evidence of concurrent load, not proof they caused Sting's
+low FPS. The original sample is `/tmp/sting-fps-sample.txt`.
+
+Two changes address the measured work:
+
+- Notebook measurement, selection and drawing reuse a bounded Markdown layout
+  cache keyed by source, width and document/transcript/prompt style (128 entries,
+  with the existing 8 MiB retained-source limit).
+- FPS visibility no longer schedules full-window rendering. GlassHost owns a
+  small native label refreshed once per second, and its timer cleans itself up.
+  The label can report 0 FPS while content is idle. View → Show FPS Counters and
+  the Appearance setting toggle it. Reported CPU preparation/encoding time now
+  excludes waiting to acquire a Metal drawable.
+
+The new `scripts/profiling/profile-transcript-redraw.swift` reproduces an unchanged
+20-message resource transcript for 41 redraws. Both baseline and changed runs used
+unoptimized StingRender libraries and the same optimized harness. The app and
+other desktop processes were still running; these are isolated CPU-path results,
+not measured release-app FPS or GPU presentation latency.
+
+| Unchanged rich transcript | Before | After |
+| --- | ---: | ---: |
+| Warm redraw median | 122.868 ms | 6.964 ms |
+| Warm redraw p95 | 130.956 ms | 16.680 ms |
+| Drawing commands across 41 frames | 4,335 | 4,335 |
+| Selectable characters in initial frame | 6,419 | 6,419 |
+
+Cold redraws remained around 184–188 ms in these unoptimized runs. The fix targets
+repeated work; it does not establish a first-open performance improvement. Warm
+median improvement is about 18×. Live post-relaunch FPS is still to be measured.
+
+Validation: 19 FrameStatistics, MarkdownRendering and RichChatRendering tests
+passed. The native Glass check passed, including a 1.2-second HUD-update interval
+with zero content redraws, slider/native/adaptive persistence, popup GPU readiness,
+and retained-backdrop dragging. The release app was rebuilt and signed.

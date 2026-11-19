@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber 10 10
+    actor User as Customer
+    participant API as Checkout API
+    participant DB as Order storage
+    User->>+API: Submit an order with multiple line items
+    loop Each line item
+        API->>+DB: Check available inventory
+        alt Available
+            DB-->>-API: Reservation confirmed
+        else Sold out
+            Note over API,DB: Keep the order pending and notify the customer
+            API-->>User: Item unavailable
+        end
+    end
+    opt All items reserved
+        API->>+DB: Save order
+        DB-->>-API: Order number
+    end
+    API-->>-User: Confirmed

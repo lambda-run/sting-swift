@@ -16,9 +16,9 @@ public enum PreferenceKey: String, CaseIterable, Sendable {
 }
 
 public extension UserDefaults {
-    func object(forKey key:PreferenceKey)->Any? { object(forKey:key.rawValue) }
-    func data(forKey key:PreferenceKey)->Data? { data(forKey:key.rawValue) }
-    func string(forKey key:PreferenceKey)->String? { string(forKey:key.rawValue) }
-    func bool(forKey key:PreferenceKey)->Bool { bool(forKey:key.rawValue) }
-    func set(_ value:Any?,forKey key:PreferenceKey) { set(value,forKey:key.rawValue) }
+    func object(forKey key: PreferenceKey) -> Any? { object(forKey: key.rawValue) }
+    func data(forKey key: PreferenceKey) -> Data? { data(forKey: key.rawValue) }
+    func string(forKey key: PreferenceKey) -> String? { string(forKey: key.rawValue) }
+    func bool(forKey key: PreferenceKey) -> Bool { bool(forKey: key.rawValue) }
+    func set(_ value: Any?, forKey key: PreferenceKey) { set(value, forKey: key.rawValue) }
 }

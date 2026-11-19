@@ -1,0 +1,4 @@
+module StingMicrophoneProtocol {
+    header "StingMicrophoneProtocol.h"
+    export *
+}

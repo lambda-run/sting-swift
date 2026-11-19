@@ -1,0 +1,25 @@
+classDiagram
+    direction LR
+    namespace Domain {
+        class Order {
+            +String id
+            +Money total
+            +submit() bool
+        }
+        class LineItem {
+            +int quantity
+            +Money price
+        }
+    }
+    namespace Services {
+        class Repository~T~ {
+            +find(String id) T
+            +save(T item) void
+        }
+        class OrderService {
+            +checkout(Order order) void
+        }
+    }
+    Order "1" *-- "1..*" LineItem : contains
+    OrderService ..> Repository~T~ : persists
+    OrderService --> Order : submits

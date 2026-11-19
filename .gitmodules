@@ -1,0 +1,3 @@
+[submodule "OneShotUI"]
+	path = Packages/OneShotUI
+	url = https://github.com/lantos1618/oneshot-ui-swift.git

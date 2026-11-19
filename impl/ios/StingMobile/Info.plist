@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>CADisableMinimumFrameDurationOnPhone</key>
+    <true/>
+<key>NSMicrophoneUsageDescription</key><string>Dictate a message into your composer. You review and send the text.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Turn speech into a message draft using on-device recognition.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Connect to your paired Mac to browse your workspace and continue conversations.</string>
+<key>NSBonjourServices</key><array><string>_sting-link._tcp</string><string>_sting-pair._tcp</string></array>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.sting.mobile.pairing</string><key>CFBundleURLSchemes</key><array><string>sting-link</string></array></dict></array>
+</dict></plist>

@@ -1,139 +1,540 @@
+import StingAppKit
 import AppKit
 import StingProtocol
 import StingRender
 
+private enum NotificationLayout {
+    static let rowHeight = 60.0
+    static let rowGap = 0.0
+    static let rowStride = rowHeight + rowGap
+    static let listTop = 84.0
+    static let footerReserve = 36.0
+    static let actionWidth = 124.0
+    static let titleTop = 12.0
+    static let detailTop = 33.0
+
+    static func viewport(width: Double, height: Double) -> Rect {
+        Rect(
+            16, listTop,
+            max(0, width - 32),
+            max(0, height - listTop - footerReserve))
+    }
+
+    static func maximumOffset(count: Int, height: Double) -> Double {
+        let contentHeight = max(0, Double(count) * rowStride - rowGap)
+        return max(0, contentHeight - viewport(width: 0, height: height).height)
+    }
+
+    static func dismissTarget(in row: Rect) -> Rect {
+        Rect(
+            row.x + row.width - SurfaceChrome.controlSide - 2,
+            row.y + 2, SurfaceChrome.controlSide, SurfaceChrome.controlSide)
+    }
+}
+
 @MainActor
-final class NotificationController:SurfaceWindowController {
-    private let store:WorkspaceStore
-    private var offset=0.0
-    private var selection=RowSelection()
-    private var keys=NormalKeyState()
-    private weak var previousWindow:NSWindow?
-    init(store:WorkspaceStore) throws {
-        self.store=store
-        try super.init(title:"Notifications",width:440,height:460)
-        store.observe(self) { [weak self] in self?.reconcile(); self?.invalidate() }
-        surface.keyAction={ [weak self] event in self?.key(event) ?? false }
-        surface.keyEquivalentAction={ [weak self] event in
-            guard !event.modifierFlags.intersection([.command,.control,.option]).isEmpty else { return false }
+final class NotificationController: SurfaceWindowController {
+    private let store: WorkspaceStore
+    private let composerOperations: ComposerOperations?
+    private var offset = 0.0
+    private var selection = RowSelection()
+    private var keys = NormalKeyState()
+    private var renderedIDs = Set<String>()
+    private var reviewingID: String?
+    private var reviewScroll = 0.0
+    private var replyComposer: FloatingComposer?
+    private var replyComposers: [String: FloatingComposer] = [:]
+    private var replyResourceID: String?
+    private var reviewWindows: [ResourceWindowController] = []
+    private var selectedReviewPin: String?
+
+    private weak var previousWindow: NSWindow?
+    init(store: WorkspaceStore, composerOperations: ComposerOperations? = nil) throws {
+        self.store = store
+        self.composerOperations = composerOperations
+        try super.init(title: "Notifications", width: 620, height: 420)
+        surface.pixelScrollAction = { [weak self] pixels in self?.scroll(pixels) }
+        store.observe(self) { [weak self] in
+            self?.reconcile()
+            self?.invalidate()
+        }
+        surface.keyAction = { [weak self] event in self?.key(event) ?? false }
+        surface.keyEquivalentAction = { [weak self] event in
+            guard !event.modifierFlags.intersection([.command, .control, .option]).isEmpty else {
+                return false
+            }
             return self?.key(event) ?? false
         }
-        surface.selectAllAction={ [weak self] in
-            guard let self else { return }; self.selection.selectAll(self.ids); self.invalidate()
-        }
-        surface.mouseAction={ [weak self] event,hit in
-            guard let self,let hit,hit.action == .select else { return false }
-            let gesture:RowSelection.Gesture=event.modifierFlags.contains(.shift) ? .extend:(event.modifierFlags.contains(.command) ? .toggle:.replace)
-            self.selection.select(hit.value,gesture:gesture,visible:self.ids)
+        surface.selectAllAction = { [weak self] in
+            guard let self else { return }
+            self.selection.selectAll(self.ids)
             self.invalidate()
-            if event.clickCount==2 { self.openSelection() }
+        }
+        surface.mouseAction = { [weak self] event, hit in
+            guard let self, let hit, hit.action == .select else { return false }
+            let gesture: RowSelection.Gesture =
+                event.modifierFlags.contains(.shift)
+                ? .extend : (event.modifierFlags.contains(.command) ? .toggle : .replace)
+            self.selection.select(hit.value, gesture: gesture, visible: self.ids)
+            self.invalidate()
+            if gesture == .replace { self.openSelection() }
             return true
         }
     }
-    required init?(coder:NSCoder) { fatalError() }
-    override func showWindow(_ sender:Any?) {
-        if NSApp.keyWindow !== window { previousWindow=NSApp.keyWindow }
-        keys.reset(); reconcile(); super.showWindow(sender); window?.makeFirstResponder(surface)
+    required init?(coder: NSCoder) { fatalError() }
+    override func showWindow(_ sender: Any?) {
+        if NSApp.keyWindow !== window { previousWindow = NSApp.keyWindow }
+        keys.reset()
+        reconcile()
+        super.showWindow(sender)
+        window?.makeFirstResponder(surface)
     }
-    override func close() { super.close(); previousWindow?.makeKeyAndOrderFront(nil) }
+    override func close() {
+        releaseReplyComposer()
+        super.close()
+        previousWindow?.makeKeyAndOrderFront(nil)
+    }
+    override func windowWillClose(_ notification: Notification) {
+        releaseReplyComposer()
+        super.windowWillClose(notification)
+    }
+    func reviewResource(_ id: String) {
+        guard let notice = store.inbox.notices.first(where: { $0.resourceID == id }) else { return }
+        selection.replace(notice.id)
+        openSelection()
+    }
+    private func returnToInbox() {
+        reviewingID = nil
+        releaseReplyComposer()
+        window?.makeFirstResponder(surface)
+        invalidate()
+    }
+
+    private func releaseReplyComposer() {
+        replyComposer?.hide()
+        replyComposer = nil
+        replyResourceID = nil
+        pruneReplyComposers()
+    }
+    private func pruneReplyComposers() {
+        replyComposers = replyComposers.filter {
+            $0.value === replyComposer || $0.value.protectsDraft
+        }
+    }
     private func reconcile() {
-        let ids=store.inbox.notices.map(\.id)
+        pruneReplyComposers()
+        let ids = store.inbox.notices.map(\.id)
         selection.retain(Set(ids))
-        if selection.focus==nil,let first=store.inbox.notices.first(where:{!$0.read}) ?? store.inbox.notices.first { selection.replace(first.id) }
-        offset=min(offset,max(0,Double(ids.count)*88-(surface.bounds.height-132)))
+        if selection.focus == nil,
+            let first = store.inbox.notices.first(where: { !$0.read }) ?? store.inbox.notices.first
+        {
+            selection.replace(first.id)
+        }
+        offset = min(
+            offset,
+            NotificationLayout.maximumOffset(count: ids.count, height: surface.bounds.height))
     }
-    private var ids:[String] { store.inbox.notices.map(\.id) }
-    private func move(_ delta:Int,extend:Bool=false) {
-        let ids=store.inbox.notices.map(\.id)
+    private var ids: [String] { store.inbox.notices.map(\.id) }
+    private func move(_ delta: Int, extend: Bool = false) {
+        let ids = store.inbox.notices.map(\.id)
         guard !ids.isEmpty else { return }
-        let row=max(0,min(ids.count-1,(ids.firstIndex(of:selection.focus ?? "") ?? 0)+delta))
-        selection.select(ids[row],gesture:(extend || selection.visualRows) ? .extend:.replace,visible:ids); let y=Double(row)*88,visible=surface.bounds.height-132
-        if y<offset { offset=y }
-        else if y+82>offset+visible { offset=max(0,y+82-visible) }
+        let row = max(
+            0, min(ids.count - 1, (ids.firstIndex(of: selection.focus ?? "") ?? 0) + delta))
+        selection.select(
+            ids[row], gesture: (extend || selection.visualRows) ? .extend : .replace, visible: ids)
+        let y = Double(row) * NotificationLayout.rowStride
+        let visible = NotificationLayout.viewport(
+            width: surface.bounds.width, height: surface.bounds.height
+        ).height
+        if y < offset {
+            offset = y
+        } else if y + NotificationLayout.rowHeight > offset + visible {
+            offset = max(0, y + NotificationLayout.rowHeight - visible)
+        }
         invalidate()
     }
     private func openSelection() {
-        guard let id=selection.focus,let notice=store.inbox.notices.first(where:{$0.id==id}) else { return }
-        close(); store.openNotice(notice)
+        guard let id = selection.focus,
+            let notice = store.inbox.notices.first(where: { $0.id == id })
+        else { return }
+        selection.replace(notice.id)
+        reviewingID = notice.id
+        reviewScroll = 0
+        store.markNoticeRead(notice.id)
+        invalidate()
     }
-    private func act(_ action:NotificationAction) {
+    private func act(_ action: NotificationAction) {
         switch action {
-        case .open:openSelection()
-        case .read:store.markNoticesRead(selection.ids)
-        case .readAll:store.markNoticesRead()
+        case .open: openSelection()
+        case .read: store.markNoticesRead(selection.ids)
+        case .readAll: store.markNoticesRead()
         case .dismiss:
-            let row=ids.firstIndex(of:selection.focus ?? "") ?? 0
+            let row = ids.firstIndex(of: selection.focus ?? "") ?? 0
             store.dismissNotices(selection.ids)
-            if !ids.isEmpty { selection.replace(ids[min(row,ids.count-1)]) }; reconcile()
-        case .approve:store.respondToNotices(selection.ids,approved:true)
-        case .decline:store.respondToNotices(selection.ids,approved:false)
+            if !ids.isEmpty { selection.replace(ids[min(row, ids.count - 1)]) }
+            reconcile()
+        case .approve: store.respondToNotices(selection.ids, approved: true)
+        case .decline: store.respondToNotices(selection.ids, approved: false)
         }
         invalidate()
     }
-    private func key(_ event:NSEvent)->Bool {
-        if event.keyCode==53 {
-            if selection.visualRows { selection.toggleVisualRows(); invalidate() }
-            else { close() }; return true
+    private func key(_ event: NSEvent) -> Bool {
+        if event.keyCode == 53 {
+            if reviewingID != nil {
+                returnToInbox()
+                return true
+            }
+            if selection.visualRows {
+                selection.toggleVisualRows()
+                invalidate()
+            } else {
+                close()
+            }
+            return true
         }
-        let text=event.charactersIgnoringModifiers?.lowercased() ?? ""
-        if event.modifierFlags.contains(.command),text=="a" { selection.selectAll(ids); invalidate(); return true }
-        let special:[UInt16:String]=[36:"return",49:"space",51:"backspace",123:"left",124:"right",125:"down",126:"up"]
-        let modifiers:[(NSEvent.ModifierFlags,String)]=[(.command,"cmd"),(.control,"ctrl"),(.option,"alt"),(.shift,"shift")]
-        let chord=(modifiers.filter{event.modifierFlags.contains($0.0)}.map(\.1)+[special[event.keyCode] ?? text]).joined(separator:"+")
-        if let id=store.commandRegistry.resolve(chord,scope:.notifications),let action=NotificationAction(rawValue:id.rawValue) {
-            keys.reset(); act(action); return true
+        let text = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        if event.modifierFlags.contains(.command), text == "a" {
+            selection.selectAll(ids)
+            invalidate()
+            return true
         }
-        guard event.modifierFlags.intersection([.command,.control,.option]).isEmpty else { return false }
-        if NamedKey(rawValue:chord) == .space || NamedKey(rawValue:chord) == .right { openSelection(); return true }
-        if NamedKey(rawValue:chord) == .backspace { act(.dismiss); return true }
-        if let command=keys.consume(chord,registry:store.commandRegistry) {
+        let special: [UInt16: String] = [
+            36: "return", 49: "space", 51: "backspace", 123: "left", 124: "right", 125: "down",
+            126: "up",
+        ]
+        let modifiers: [(NSEvent.ModifierFlags, String)] = [
+            (.command, "cmd"), (.control, "ctrl"), (.option, "alt"), (.shift, "shift"),
+        ]
+        let chord =
+            (modifiers.filter { event.modifierFlags.contains($0.0) }.map(\.1) + [
+                special[event.keyCode] ?? text
+            ]).joined(separator: "+")
+        if let id = store.commandRegistry.resolve(chord, scope: .notifications),
+            let action = NotificationAction(rawValue: id.rawValue)
+        {
+            keys.reset()
+            act(action)
+            return true
+        }
+        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else {
+            return false
+        }
+        if reviewingID != nil {
+            if event.keyCode == 125 {
+                scroll(60)
+                return true
+            }
+            if event.keyCode == 126 {
+                scroll(-60)
+                return true
+            }
+            return false
+        }
+        if NamedKey(rawValue: chord) == .space || NamedKey(rawValue: chord) == .right {
+            openSelection()
+            return true
+        }
+        if NamedKey(rawValue: chord) == .backspace {
+            act(.dismiss)
+            return true
+        }
+        if let command = keys.consume(chord, registry: store.commandRegistry) {
             switch command.id {
-            case .next,.nextArrow:move(command.count)
-            case .previous,.previousArrow:move(-command.count)
-            case .extendNext,.extendDown:move(command.count,extend:true)
-            case .extendPrevious,.extendUp:move(-command.count,extend:true)
-            case .firstRow:move(-ids.count)
-            case .lastRow:move(ids.count)
-            case .visualRows:selection.toggleVisualRows(); invalidate()
-            default:break
+            case .next, .nextArrow: move(command.count)
+            case .previous, .previousArrow: move(-command.count)
+            case .extendNext, .extendDown: move(command.count, extend: true)
+            case .extendPrevious, .extendUp: move(-command.count, extend: true)
+            case .firstRow: move(-ids.count)
+            case .lastRow: move(ids.count)
+            case .visualRows:
+                selection.toggleVisualRows()
+                invalidate()
+            default: break
             }
         }
         return true
     }
-    override func render(_ list:inout DisplayList,width:Double,height:Double) {
-        list.text("\(store.unreadCount) unread"+(selection.ids.count>1 ? " · \(selection.ids.count) selected":""),20,60,width-180,size:11,ink:.muted)
-        button(&list,Rect(width-154,51,134,30),"Mark all read",.readAll,enabled:store.unreadCount>0)
-        let viewport=Rect(12,92,width-24,height-132)
-        let hints:[NotificationAction]=[.read,.dismiss,.approve,.decline]
-        let footer=hints.map { "\(store.commandRegistry.binding(for:CommandID(rawValue:$0.rawValue)) ?? "—") \($0 == .approve ? "Yes":$0 == .decline ? "No":$0 == .read ? "Read":"Dismiss")" }.joined(separator:" · ")
-        list.text("V Select · "+footer,20,height-26,width-40,size:9,ink:.muted)
-        list.commands.append(.clip(viewport)); defer { list.commands.append(.unclip) }
-        if store.inbox.notices.isEmpty { list.text("You’re all caught up",24,124,width-48,size:13,ink:.muted); return }
-        for (i,notice) in store.inbox.notices.enumerated() {
-            let row=Rect(12,92+Double(i)*88-offset,width-24,82)
-            guard row.y+row.height>viewport.y,row.y<viewport.y+viewport.height else { continue }
-            if selection.ids.contains(notice.id) { list.commands.append(.rounded(row,8,.selected)) }
-            else if !notice.read { var ink=Ink.selected; ink.a=0.4; list.commands.append(.rounded(row,8,ink)) }
-            if !notice.read { list.commands.append(.ellipse(Rect(row.x+10,row.y+17,5,5),.accent)) }
-            list.text(notice.title,row.x+24,row.y+12,row.width-62,size:12)
-            list.text(notice.detail.replacingOccurrences(of:"\n",with:" "),row.x+24,row.y+35,row.width-42,size:10,ink:.muted)
-            let status=notice.kind == .approval ? (store.isActionable(notice) ? " · Awaiting decision":" · Resolved") : ""
-            list.text(notice.createdAt.formatted(date:.abbreviated,time:.shortened)+status,row.x+24,row.y+57,row.width-42,size:9,ink:.muted)
-            if selection.focus==notice.id { list.commands.append(.roundedStroke(row.inset(1),8,1,.accent)) }
-            list.hits.append(HitRegion(row.clipped(to:viewport),.select,notice.id))
-            list.commands.append(.icon(Rect(row.x+row.width-25,row.y+13,11,11),.close,.muted))
-            list.hits.append(HitRegion(Rect(row.x+row.width-35,row.y+3,32,32).clipped(to:viewport),.dismiss,notice.id))
+    override func render(_ list: inout DisplayList, width: Double, height: Double) {
+        if let id = reviewingID, let notice = store.inbox.notices.first(where: { $0.id == id }) {
+            renderReview(notice, into: &list, width: width, height: height)
+            return
+        }
+        if reviewingID != nil {
+            reviewingID = nil
+            releaseReplyComposer()
+        }
+        let currentIDs = Set(ids), inserted = !currentIDs.isSubset(of: renderedIDs)
+        renderedIDs = currentIDs
+        // A resize can happen without a store update. Keep the final row at the
+        // bottom of the viewport instead of retaining the old scroll extent.
+        offset = min(
+            offset,
+            NotificationLayout.maximumOffset(count: store.inbox.notices.count, height: height))
+        let contentInset = SurfaceChrome.contentInset
+        let actionX = width - contentInset - NotificationLayout.actionWidth
+        let actionY = SurfaceChrome.headerHeight + 2
+        let summary = store.unreadCount > 0 ? "\(store.unreadCount) unread" : "All caught up"
+        let context = selection.ids.count > 1 ? " · \(selection.ids.count) selected" : ""
+        list.text(
+            summary + (ids.isEmpty ? "" : context), contentInset, actionY + 9,
+            max(0, actionX - contentInset - 8), size: 11,
+            ink: store.unreadCount > 0 ? .text : .muted)
+        button(
+            &list, Rect(actionX, actionY, NotificationLayout.actionWidth, 32),
+            "Mark all read", .readAll, enabled: store.unreadCount > 0, variant: .ghost)
+        list.commands.append(
+            .line(
+                contentInset, NotificationLayout.listTop - 6, width - contentInset,
+                NotificationLayout.listTop - 6, 1, .line.opacity(0.6)))
+        let viewport = NotificationLayout.viewport(width: width, height: height)
+        let actionable = store.inbox.notices.contains {
+            selection.ids.contains($0.id) && store.isActionable($0)
+        }
+        let hints: [NotificationAction] =
+            [.open, .read, .dismiss] + (actionable ? [.approve, .decline] : [])
+        let footer = hints.map {
+            "\(store.commandRegistry.binding(for:CommandID(rawValue:$0.rawValue)) ?? "—") \($0 == .approve ? "Yes":$0 == .decline ? "No":$0 == .read ? "Read":$0 == .open ? "Open":"Dismiss")"
+        }.joined(separator: " · ")
+        if !store.inbox.notices.isEmpty {
+            list.commands.append(
+                .line(
+                    contentInset, height - 36, width - contentInset, height - 36, 1,
+                    .line.opacity(0.6)))
+            list.text(
+                "V Select · " + footer, contentInset, height - 23, width - 2 * contentInset,
+                size: 9, ink: .muted)
+        }
+        let contentHeight = max(
+            0, Double(ids.count) * NotificationLayout.rowStride - NotificationLayout.rowGap)
+        if contentHeight > viewport.height, viewport.height > 0 {
+            let thumbHeight = min(
+                viewport.height, max(28, viewport.height * viewport.height / contentHeight))
+            let thumbY =
+                viewport.y + (viewport.height - thumbHeight) * offset
+                / (contentHeight - viewport.height)
+            list.commands.append(
+                .rounded(Rect(width - 7, thumbY, 2, thumbHeight), 1, .muted.opacity(0.35)))
+        }
+        list.commands.append(.clip(viewport))
+        defer { list.commands.append(.unclip) }
+        if store.inbox.notices.isEmpty {
+            UIControls.emptyState(
+                "You’re all caught up", detail: "Updates and requests will appear here.",
+                icon: .check, in: viewport, into: &list)
+            return
+        }
+        var previousPosition = -NotificationLayout.rowStride
+        for (i, notice) in store.inbox.notices.enumerated() {
+            // Insertion reserves space immediately so cards and hit targets
+            // cannot overlap. Surviving rows spring upward after a dismissal.
+            let animated = motion.value(
+                Double(i) * NotificationLayout.rowStride, for: "notification:" + notice.id,
+                style: .gentle, snap: inserted)
+            // A batch dismissal can move adjacent cards by different distances.
+            // Constrain spring overshoot so their painted and clickable rows
+            // retain the same minimum gap throughout the transition.
+            let position = max(previousPosition + NotificationLayout.rowStride, animated)
+            previousPosition = position
+            let row = Rect(
+                viewport.x, viewport.y + position - offset,
+                viewport.width, NotificationLayout.rowHeight)
+            guard row.y + row.height > viewport.y, row.y < viewport.y + viewport.height else {
+                continue
+            }
+            let selected = selection.ids.contains(notice.id)
+            let hovered = surface.hoveredHit.map { $0.value == notice.id } ?? false
+            if selected || hovered {
+                list.commands.append(.rounded(row, 6, .raised.opacity(selected ? 0.85 : 0.5)))
+            }
+            let dismissTarget = NotificationLayout.dismissTarget(in: row)
+            let textX = row.x + 12
+            let label: String
+            switch notice.kind {
+            case .finished: label = "Finished"
+            case .failed, .error: label = "Failed"
+            case .connection: label = "Connected"
+            case .review: label = "Review"
+            case .approval:
+                label =
+                    store.isActionable(notice)
+                    ? "Needs review" : notice.resolved ? "Resolved" : "Not pending"
+            }
+            var title = notice.title
+            for prefix in ["Finished: "] where title.hasPrefix(prefix) {
+                title = String(title.dropFirst(prefix.count))
+            }
+            list.text(
+                title, textX, row.y + NotificationLayout.titleTop,
+                max(0, dismissTarget.x - textX - 4), size: 12, ink: notice.read ? .muted : .text)
+            let detail =
+                notice.detail == "Ready to view"
+                ? "Ready to open" : notice.detail.replacingOccurrences(of: "\n", with: " ")
+            list.text(
+                detail, textX, row.y + NotificationLayout.detailTop,
+                max(0, row.x + row.width - textX - 112), size: 10, ink: .muted)
+            let date: String
+            if Calendar.current.isDateInToday(notice.createdAt) {
+                date = notice.createdAt.formatted(date: .omitted, time: .shortened)
+            } else if Calendar.current.isDateInYesterday(notice.createdAt) {
+                date = "Yesterday"
+            } else {
+                date = notice.createdAt.formatted(date: .abbreviated, time: .omitted)
+            }
+            list.commands.append(
+                .rightText(
+                    Rect(row.x + row.width - 104, row.y + NotificationLayout.detailTop, 92, 14),
+                    date, 9, .muted, false))
+            let spoken =
+                notice.title + ", " + label + ", " + (notice.read ? "Read" : "Unread")
+                + (selection.ids.contains(notice.id) ? ", selected" : "") + ". " + notice.detail
+            list.hits.append(
+                HitRegion(row.clipped(to: viewport), .select, notice.id, accessibilityLabel: spoken)
+            )
+            let iconInset = (SurfaceChrome.controlSide - SurfaceChrome.iconSide) / 2
+            if hovered || selection.focus == notice.id {
+                list.commands.append(
+                    .icon(dismissTarget.inset(iconInset + 1), .close, .muted.opacity(0.7)))
+            }
+            let visibleDismissTarget = dismissTarget.clipped(to: viewport)
+            if visibleDismissTarget.width > 0, visibleDismissTarget.height > 0 {
+                list.hits.append(
+                    HitRegion(
+                        visibleDismissTarget, .dismiss, notice.id,
+                        accessibilityLabel: "Dismiss " + notice.title))
+            }
         }
     }
-    override func scroll(_ delta:Double) {
-        offset=min(max(0,Double(store.inbox.notices.count)*88-(surface.bounds.height-132)),max(0,offset+delta)); invalidate()
+    private func renderReview(
+        _ notice: WorkspaceNotice, into list: inout DisplayList, width: Double, height: Double
+    ) {
+        button(&list, Rect(16, 46, 84, 32), "← Inbox", .noticeBack, variant: .ghost)
+        list.text(notice.title, 108, 55, max(0, width - 288), size: 12)
+        if notice.resourceID.flatMap({ store.snapshot.node($0) }) != nil {
+            button(
+                &list, Rect(width - 176, 46, 160, 32), "Open in workspace", .noticeWorkspace,
+                variant: .ghost)
+        }
+        let node = notice.resourceID.flatMap { id in
+            let root = SessionIdentity.root(for: id, snapshot: store.snapshot) ?? id
+            return store.snapshot.node(root)
+        }
+        if let node {
+            if replyResourceID != node.id {
+                releaseReplyComposer()
+                replyComposer = replyComposers[node.id]
+                replyResourceID = node.id
+            }
+            if replyComposer == nil {
+                do {
+                    let composer = try FloatingComposer(
+                        store: store, operations: composerOperations,
+                        onEscape: { [weak self] in self?.returnToInbox() })
+                    composer.mayPresentResults = { false }
+                    composer.onClose = { [weak self] in self?.returnToInbox() }
+                    composer.onDockChanged = { [weak self] in self?.invalidate() }
+                    composer.onSubmitted = { [weak self] _, _ in
+                        self?.reviewScroll = Double.greatestFiniteMagnitude
+                        self?.invalidate()
+                        Task { @MainActor [weak self] in self?.pruneReplyComposers() }
+                    }
+                    replyComposer = composer
+                    replyComposers[node.id] = composer
+                } catch {
+                    list.text(
+                        error.localizedDescription, 24, height - 28, width - 48, size: 10,
+                        ink: .danger)
+                }
+            }
+            let inputHeight = min(
+                max(100, replyComposer?.preferredDockHeight ?? 100), max(100, height * 0.45))
+            let approvalHeight = store.isActionable(notice) ? 44.0 : 0
+            let body = Rect(
+                12, 84, max(0, width - 24), max(0, height - 84 - inputHeight - approvalHeight))
+            let notebook = Notebook(
+                root: node, snapshot: store.snapshot, includeRoot: node.content.kind == .message)
+            if notice.kind == .approval {
+                MarkdownRenderer().draw(
+                    markdown: notice.detail, in: body, scroll: reviewScroll, into: &list)
+            } else {
+                reviewScroll = notebook.scrollOffset(reviewScroll, in: body)
+                notebook.draw(
+                    snapshot: store.snapshot, in: body, scroll: reviewScroll,
+                    selectedPinID: selectedReviewPin, into: &list)
+            }
+            if approvalHeight > 0 {
+                let y = body.y + body.height
+                button(&list, Rect(24, y + 4, 104, 32), "Approve", .noticeApprove, primary: true)
+                button(&list, Rect(136, y + 4, 104, 32), "Decline", .noticeDecline, variant: .ghost)
+            }
+            replyComposer?.dock(
+                in: surface,
+                frame: NSRect(x: 0, y: height - inputHeight, width: width, height: inputHeight),
+                resourceID: node.id, shellID: nil, focus: false)
+        } else {
+            releaseReplyComposer()
+            MarkdownRenderer().draw(
+                markdown: notice.detail, in: Rect(12, 84, width - 24, max(0, height - 132)),
+                scroll: reviewScroll, into: &list)
+            if store.isActionable(notice) {
+                button(
+                    &list, Rect(24, height - 44, 104, 32), "Approve", .noticeApprove, primary: true)
+                button(
+                    &list, Rect(136, height - 44, 104, 32), "Decline", .noticeDecline,
+                    variant: .ghost)
+            }
+        }
     }
-    override func handle(_ hit:HitRegion) {
+
+    override func scroll(_ delta: Double) {
+        if reviewingID != nil {
+            reviewScroll = max(0, reviewScroll + delta)
+            invalidate()
+            return
+        }
+        offset = min(
+            NotificationLayout.maximumOffset(
+                count: store.inbox.notices.count, height: surface.bounds.height),
+            max(0, offset + delta))
+        invalidate()
+    }
+    override func handle(_ hit: HitRegion) {
         switch hit.action {
-        case .readAll:store.markNoticesRead()
-        case .dismiss:store.dismissNotice(hit.value)
-        case .select:selection.replace(hit.value); invalidate()
-        default:break
+        case .readAll: store.markNoticesRead()
+        case .dismiss: store.dismissNotice(hit.value)
+        case .select:
+            selection.replace(hit.value)
+            openSelection()
+        case .noticeBack: returnToInbox()
+        case .noticeWorkspace:
+            if let id = reviewingID, let notice = store.inbox.notices.first(where: { $0.id == id })
+            {
+                close()
+                store.openNotice(notice)
+            }
+        case .noticeApprove: act(.approve)
+        case .noticeDecline: act(.decline)
+        case .chatPinToggle:
+            guard let node = store.snapshot.node(hit.value) else { return }
+            store.send(.setChatPin(id: node.id, pinned: node.chatPin?.isPinned != true))
+        case .chatPinSelect:
+            selectedReviewPin = PaneControlTarget.decode(hit.value)?.itemID
+            invalidate()
+        case .actionRaw, .actionResource, .chatOutputOpen:
+            guard let node = store.snapshot.node(hit.value) else { return }
+            let output =
+                hit.action == .chatOutputOpen
+                ? ChatPin.outputResource(node, in: store.snapshot) : node
+            do {
+                let reader = try ResourceWindowController(
+                    store: store, id: output.id, view: hit.action == .actionRaw ? .text : .automatic
+                )
+                reader.didClose = { [weak self, weak reader] in
+                    self?.reviewWindows.removeAll { $0 === reader }
+                }
+                reviewWindows.append(reader)
+                reader.showWindow(nil)
+            } catch { store.error = error.localizedDescription }
+        default: break
         }
     }
 }

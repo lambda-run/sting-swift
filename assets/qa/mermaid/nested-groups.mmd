@@ -1,0 +1,17 @@
+flowchart LR
+    Browser[Browser client] --> API
+    subgraph Platform [Application platform]
+        direction TB
+        API[API gateway] --> Worker
+        subgraph Processing [Background processing]
+            direction LR
+            Worker[[Job worker]] --> Decision{Retry?}
+            Decision -->|yes| Queue[(Job queue)]
+            Queue --> Worker
+            Decision -->|no| Result[/Completed result/]
+        end
+    end
+    API --> Store[(Database)]
+    Result --> Browser
+    classDef important fill:#173f3a,stroke:#5eead4,color:#ffffff,stroke-width:2px
+    class API,Worker important

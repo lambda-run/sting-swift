@@ -1,11 +1,68 @@
+import OneShotUI
+
 /// Closed vocabulary shared by display-list producers and input handlers.
-public enum HitAction: String, Codable, CaseIterable, Sendable {
+public enum HitAction: String, Codable, CaseIterable, Sendable, UIControlAction {
+    case disclosureToggle = "disclosure.toggle"
+    case adjustSlider = "input.slider.adjust"
+    case editSecret = "input.secret.edit"
+    case toggleSecret = "input.secret.toggle"
+    case colorSwatch = "input.color.swatch"
+    case editColor = "input.color.edit"
+    case browseFiles = "input.files.browse"
+    case removeFile = "input.files.remove"
+    case retryFile = "input.files.retry"
+    case calendarDay = "input.calendar.day"
+    case calendarControl = "input.calendar.control"
+    case editCode = "input.code.edit"
+    case editTags = "input.tags.edit"
+    case removeTag = "input.tags.remove"
+    case removeSelection = "input.selection.remove"
     case sort
+    case clearResourceSearch = "resource.search.clear"
+    case resourceSort = "resource.sort"
+    case resourceSortDirection = "resource.sort.direction"
+    case inspectorUp = "inspector.up"
+    case inspectorDown = "inspector.down"
+    case openViewsSearch = "openViews.search"
+    case openViewsClear = "openViews.clear"
+    case browseResources = "resource.browse"
     case select
+    case breadcrumb
+    case transcriptLine = "transcript.line"
     case expand
     case focusPane
     case closePane
+    case tabSelect, tabClose, tabKeep, tabPlacement, tabToggle, paneNavigationMode
+    case tabList
     case composer
+    case responseCompose = "response.compose"
+    case resourceEdit = "resource.edit"
+    case composerHistory = "composer.history"
+    case composerDestination = "composer.destination"
+    case followOutput = "session.followOutput"
+    case chatPinToggle = "chat.pin.toggle"
+    case chatPinSelect = "chat.pin.select"
+    case chatOutputOpen = "chat.output.open"
+    case messageRunInfo = "message.run.info"
+    case messageRunClose = "message.run.close"
+    case messageRunSurface = "message.run.surface"
+    case navigationMode = "navigation.mode"
+    case tubeStation = "tube.station"
+    case tubeMessage = "tube.message"
+    case tubeRoute = "tube.route"
+    case tubeZoomIn = "tube.zoomIn"
+    case tubeZoomOut = "tube.zoomOut"
+    case tubeFit = "tube.fit"
+    case tubeNewAgent = "tube.newAgent"
+    case tubeOpenResource = "tube.openResource"
+    case taskNew = "task.new"
+    case taskSelect = "task.select"
+    case taskList = "task.list"
+    case taskStop = "task.stop"
+    case taskOverview = "task.overview"
+    case taskContinue = "task.continue"
+    case taskTraceToggle = "task.traceToggle"
+    case taskTracePanel = "task.tracePanel"
     case split
     case splitDown
     case `new`
@@ -20,6 +77,17 @@ public enum HitAction: String, Codable, CaseIterable, Sendable {
     case windowMinimize = "window.minimize"
     case windowZoom = "window.zoom"
     case hexSelect = "hex.select"
+    case sessionCompose = "session.compose"
+    case editorSave = "editor.save"
+    case editorDone = "editor.done"
+    case mediaRetry = "media.retry"
+    case imageRetry = "image.retry"
+    case svgPresentation = "svg.presentation"
+    case resourceRetry = "resource.retry"
+    case resourceText = "resource.text"
+    case activityGroup = "activity.group"
+    case activityItem = "activity.item"
+    case activityGraph = "activity.graph"
     case actionRaw = "action.raw"
     case actionResource = "action.resource"
     case apply
@@ -35,25 +103,52 @@ public enum HitAction: String, Codable, CaseIterable, Sendable {
     case run
     case close
     case send
+    case queueMessage, queueList, queueAuto
+    case meetingRenameSpeaker = "meeting.renameSpeaker"
+    case audioPlayback = "audio.playback"
+    case copyText = "text.copy"
+    case openLink = "link.open"
+    case playVideo = "video.play"
+    case playAudio = "audio.playSource"
+    case seekAudio = "audio.seek"
+    case openMedia = "media.open"
     case mention
     case attach
     case detach
     case route
     case model
     case approval
+    case blur
+    case paneDrag = "pane.drag"
+    case backdropRefreshRate = "backdrop.refreshRate"
+    case backdropAccess = "backdrop.access"
+    case opacity
+    case executionStatus = "execution.status"
+    case feedbackStatus = "feedback.status"
+    case dismissComposerFeedback = "composer.feedback.dismiss"
     case effort
     case speed
     case connection
+    case authentication = "connection.authentication"
     case `protocol`
     case models
     case signin
+    case chatGPTUsage = "chatgpt.usage"
+    case testConnection = "connection.test"
     case claude
     case choose
     case load
     case readAll
+    case noticeBack, noticeWorkspace, noticeApprove, noticeDecline
     case dismiss
     case choice
     case microphoneSettings = "microphone.settings"
     case microphoneInput = "microphone.input"
     case microphoneRequest = "microphone.request"
+    case microphoneRetry = "microphone.retry"
+    case choosePhoneCountry = "phone.country"
+    case editPhone = "phone.edit"
+    case chooseCurrency = "currency.choose"
+    case editCurrency = "currency.edit"
+    case accessibilitySettings = "accessibility.settings"
 }

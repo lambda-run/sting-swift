@@ -1,0 +1,12 @@
+sequenceDiagram
+    actor Customer
+    participant API
+    Customer->>+API: Start export
+    create participant Worker
+    API->>+Worker: Prepare report
+    Worker->>+Worker: Format pages
+    Worker-->>-Worker: Pages ready
+    Worker-->>-API: Report ready
+    destroy Worker
+    API-xWorker: Release temporary worker
+    API-->>-Customer: Download ready

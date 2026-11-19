@@ -7,6 +7,8 @@ public struct ChatGPTSession: Codable, Sendable {
     public let model: String
     public let expiresAt: Date
     public init(accessToken: String, model: String, expiresAt: Date) {
-        self.accessToken=accessToken; self.model=model; self.expiresAt=expiresAt
+        self.accessToken = accessToken
+        self.model = model
+        self.expiresAt = expiresAt
     }
 }

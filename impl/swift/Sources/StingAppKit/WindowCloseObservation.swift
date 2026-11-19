@@ -1,0 +1,3 @@
+import OneShotUIAppKit
+
+package typealias WindowCloseObservation = OneShotUIAppKit.WindowCloseObservation

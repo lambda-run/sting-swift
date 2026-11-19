@@ -1,0 +1,300 @@
+import OneShotUI
+import Foundation
+import CoreText
+
+fileprivate struct PreparedSource: Sendable {
+    struct Line: Sendable {
+        let text: String
+        let offsets: [Int]
+        let runs: [StyledTextRun]
+        let start: Int
+        let ascii: Bool
+    }
+    let text: String
+    let lines: [Line]
+    init(_ text: String, path: String?) {
+        let source = SourceTextLayout(text)
+        self.text = source.text
+        var lexer = SourceHighlighter(path: path)
+        lines = source.lines.enumerated().map { index, line in
+            let expanded = SourceTextRenderer.expandedSelectionLine(line)
+            return Line(
+                text: expanded.text, offsets: expanded.offsets,
+                runs: lexer.highlight(expanded.text), start: source.starts[index],
+                ascii: expanded.text.utf8.allSatisfy { $0 < 128 })
+        }
+    }
+}
+
+/// Source text is literal, softly wrapped, and selectable using the original
+/// UTF-16 offsets. A continuation never becomes a new numbered source line.
+public struct SourcePreviewLayout: Sendable {
+    public struct Row: Sendable {
+        public let text: String
+        public let line: Int
+        public let continuation: Bool
+        public let start: Int
+        public let offsets: [Int]
+        public let runs: [StyledTextRun]
+    }
+    public let text: String
+    public let lineCount: Int
+    public let gutter: Double
+    public let rows: [Row]
+    fileprivate let prepared: PreparedSource
+    fileprivate let unwrappedMinimumWidth: Double?
+    private static let asciiAdvance: Double = {
+        let font = TextTypography.font(size: 12, mono: true)
+        var character: UniChar = 87, glyph: CGGlyph = 0, advance = CGSize.zero
+        CTFontGetGlyphsForCharacters(font, &character, &glyph, 1)
+        CTFontGetAdvancesForGlyphs(font, .horizontal, &glyph, &advance, 1)
+        return max(1, advance.width)
+    }()
+    public var height: Double { Double(rows.count) * 20 + 24 }
+    public init(_ source: String, path: String?, width: Double, numbered: Bool = true) {
+        self.init(prepared: PreparedSource(source, path: path), width: width, numbered: numbered)
+    }
+    fileprivate init(prepared: PreparedSource, width: Double, numbered: Bool = true) {
+        self.prepared = prepared
+        text = prepared.text
+        lineCount = prepared.lines.count
+        gutter = numbered ? max(44, Double(String(lineCount).count) * 8 + 24) : 4
+        let available = max(1, width - gutter - 24)
+        let columns = max(1, Int(floor(available / Self.asciiAdvance)))
+        var result: [Row] = [], naturalWidth = 0.0, wrapped = false
+        for (index, line) in prepared.lines.enumerated() {
+            let runs = line.runs
+            let chunks: [(text: String, start: Int)]
+            if line.ascii {
+                // Menlo's ASCII advance is fixed. Avoid thousands of Core Text
+                // typesetters for ordinary source lines, including long ones.
+                let text = line.text as NSString
+                chunks =
+                    text.length <= columns
+                    ? [(line.text, 0)]
+                    : stride(from: 0, to: text.length, by: columns).map { start in
+                        (
+                            text.substring(
+                                with: NSRange(
+                                    location: start, length: min(columns, text.length - start))),
+                            start
+                        )
+                    }
+                naturalWidth = max(naturalWidth, Double(text.length) * Self.asciiAdvance)
+            } else {
+                chunks = MarkdownLayout.chunks(line.text, width: available, size: 12, mono: true)
+                if chunks.count == 1 {
+                    let text = CTLineCreateWithAttributedString(
+                        TextTypography.attributed(runs, size: 12, mono: true))
+                    naturalWidth = max(
+                        naturalWidth, CTLineGetTypographicBounds(text, nil, nil, nil))
+                }
+            }
+            wrapped = wrapped || chunks.count > 1
+            for (part, chunk) in chunks.enumerated() {
+                let original = line.offsets[chunk.start],
+                    range = NSRange(location: chunk.start, length: chunk.text.utf16.count)
+                result.append(
+                    Row(
+                        text: chunk.text, line: index + 1, continuation: part > 0,
+                        start: line.start + original,
+                        offsets: line.offsets[chunk.start...chunk.start + range.length].map {
+                            $0 - original
+                        }, runs: InlineMarkdown.slice(runs, range: range)))
+            }
+        }
+        rows = result
+        unwrappedMinimumWidth = wrapped ? nil : naturalWidth + gutter + 24
+    }
+    public func scrollOffset(_ proposed: Double, height: Double) -> Double {
+        min(max(0, proposed.isFinite ? proposed : 0), max(0, self.height - max(0, height)))
+    }
+    public func scrollOffset(forLine line: Int, height: Double) -> Double {
+        let target = min(max(0, line), max(0, lineCount - 1)) + 1
+        let row = rows.firstIndex { $0.line == target } ?? 0
+        return scrollOffset(12 + Double(row) * 20, height: height)
+    }
+    public func draw(
+        in rect: Rect, scroll: Double, lineNumbers: LineNumberMode = .absolute,
+        activeLine: Int? = nil, into list: inout DisplayList
+    ) {
+        guard rect.width > 0, rect.height > 0 else { return }
+        let offset = scrollOffset(scroll, height: rect.height)
+        list.commands.append(.clip(rect))
+        defer { list.commands.append(.unclip) }
+        let displayGutter = lineNumbers == .off ? 4 : gutter
+        if lineNumbers != .off {
+            list.commands.append(
+                .line(
+                    rect.x + displayGutter, rect.y,
+                    rect.x + displayGutter, rect.y + rect.height, 1, .line))
+        }
+        var selection: [SelectableLine] = []
+        let first = max(0, Int(floor((offset - 12) / 20))),
+            end = min(rows.count, Int(ceil((offset + rect.height - 12) / 20)) + 1)
+        if first < end {
+            let active = activeLine ?? rows[first].line - 1
+            for index in first..<end {
+                let row = rows[index], y = rect.y + 12 + Double(index) * 20 - offset
+                guard y + 20 > rect.y, y < rect.y + rect.height else { continue }
+                if lineNumbers != .off, row.continuation {
+                    list.commands.append(
+                        .icon(Rect(rect.x + gutter - 20, y + 5, 9, 9), .chevronRight, .muted))
+                } else if lineNumbers != .off {
+                    list.commands.append(
+                        .rightText(
+                            Rect(rect.x + 4, y, gutter - 14, 20),
+                            lineNumbers.label(row: row.line - 1, active: active), 12, .muted, true
+                        ))
+                }
+                let box = Rect(
+                    rect.x + displayGutter + 12, y, max(0, rect.width - displayGutter - 24), 20)
+                list.commands.append(.styledText(box, row.runs, 12, true))
+                selection.append(
+                    SelectableLine(
+                        rect: box, text: row.text, start: row.start, size: 12, mono: true,
+                        offsets: row.offsets, runs: row.runs))
+            }
+        }
+        list.textDocuments.append(SelectableDocument(text: text, viewport: rect, lines: selection))
+    }
+}
+
+/// A small, locked cache keeps wrapping and highlighting out of animation frames.
+/// Layouts retain semantic inks, so palette changes do not invalidate the cache.
+private final class SourcePreviewCache: @unchecked Sendable {
+    struct Key: Hashable {
+        let text: String
+        let path: String?
+        let width: Double
+        let numbered: Bool
+    }
+    private let lock = NSLock()
+    private var entries: [Key: SourcePreviewLayout] = [:]
+    private var order: [Key] = []
+    private var bytes = 0
+    func layout(_ text: String, path: String?, width: Double, numbered: Bool) -> SourcePreviewLayout
+    {
+        let key = Key(text: text, path: path, width: width, numbered: numbered)
+        let match = lock.withLock { () -> (SourcePreviewLayout?, PreparedSource?) in
+            if let exact = entries[key] { return (exact, nil) }
+            var prepared: PreparedSource?
+            // An unwrapped document has identical rows at any width where its
+            // longest line still fits. Reuse it during pane resize animation.
+            for previous in order.reversed() where previous.text == text && previous.path == path {
+                if let layout = entries[previous] {
+                    if previous.numbered == numbered, let minimum = layout.unwrappedMinimumWidth,
+                        width >= minimum
+                    {
+                        return (layout, nil)
+                    }
+                    prepared = layout.prepared
+                }
+            }
+            return (nil, prepared)
+        }
+        if let value = match.0 { return value }
+        let
+            value = SourcePreviewLayout(
+                prepared: match.1 ?? PreparedSource(text, path: path), width: width,
+                numbered: numbered),
+            size = text.utf8.count
+        guard size <= 8 * 1024 * 1024 else { return value }
+        lock.withLock {
+            if entries[key] != nil { return }
+            while !order.isEmpty && (order.count >= 8 || bytes + size > 8 * 1024 * 1024) {
+                let removed = order.removeFirst()
+                entries.removeValue(forKey: removed)
+                bytes -= removed.text.utf8.count
+            }
+            entries[key] = value
+            order.append(key)
+            bytes += size
+        }
+        return value
+    }
+}
+
+public enum UISourcePreview {
+    private static let cache = SourcePreviewCache()
+    public static func language(path: String?) -> String {
+        guard let path else { return "Plain text" }
+        let file = URL(fileURLWithPath: path), name = file.lastPathComponent.lowercased(),
+            ext = file.pathExtension.lowercased()
+        if name == "dockerfile" { return "Dockerfile" }
+        if name == "makefile" { return "Makefile" }
+        return [
+            "swift": "Swift", "py": "Python", "js": "JavaScript", "jsx": "JavaScript",
+            "ts": "TypeScript", "tsx": "TypeScript",
+            "go": "Go", "rs": "Rust", "c": "C", "h": "C", "cpp": "C++", "json": "JSON",
+            "sh": "Shell", "bash": "Shell", "zsh": "Shell",
+            "md": "Markdown", "yaml": "YAML", "yml": "YAML", "toml": "TOML", "css": "CSS",
+            "html": "HTML",
+        ][ext] ?? "Plain text"
+    }
+    public static func isCopy(_ hit: HitRegion) -> Bool {
+        hit.action == .copyText
+            && ["Copy source", "Copy preview"].contains(hit.accessibilityLabel ?? "")
+    }
+    public static func draw(
+        _ source: String, path: String?, in rect: Rect, scroll: Double = 0, focused: Bool = false,
+        truncated: Bool = false, lineNumbers: LineNumberMode = .absolute,
+        into list: inout DisplayList
+    ) {
+        guard rect.width > 0, rect.height > 0 else { return }
+        let header = rect.height >= 88 && rect.width >= 120 ? (truncated ? 60.0 : 40) : 0
+        let body = Rect(rect.x, rect.y + header, rect.width, max(0, rect.height - header))
+        let layout = cache.layout(
+            source, path: path, width: body.width, numbered: lineNumbers != .off)
+        list.commands.append(.clip(rect))
+        defer { list.commands.append(.unclip) }
+        if header > 0 {
+            let copy = Rect(rect.x + rect.width - 88, rect.y + 5, 76, 30)
+            let caption =
+                language(path: path)
+                + (truncated
+                    ? " · Preview"
+                    : " · \(layout.lineCount) \(layout.lineCount == 1 ? "line":"lines")")
+            list.text(
+                caption, rect.x + 14, rect.y + 12, max(0, rect.width - 112), size: 10, ink: .muted)
+            let first = list.hits.count
+            UIControls.button(
+                "Copy", in: copy,
+                state: source.isEmpty ? .disabled : (focused ? .focused : .normal),
+                action: .copyText, value: source,
+                accessibilityLabel: truncated ? "Copy preview" : "Copy source",
+                fillsBackground: false, into: &list)
+            let visible = copy.clipped(to: Rect(0, 0, list.width, list.height))
+            if visible.width < 48 || visible.height < 24 {
+                list.hits.removeSubrange(first...)
+            } else {
+                for index in first..<list.hits.count { list.hits[index].rect = visible }
+            }
+            list.commands.append(
+                .line(rect.x, rect.y + header, rect.x + rect.width, rect.y + header, 1, .line))
+            if truncated {
+                list.text(
+                    "Partial file preview", rect.x + 14, rect.y + 36, max(0, rect.width - 28),
+                    size: 10, ink: .warning)
+            }
+        }
+        if truncated {
+            let status = Rect(rect.x, rect.y, rect.width, min(60, rect.height)).clipped(
+                to: Rect(0, 0, list.width, list.height))
+            if status.width > 0, status.height > 0 {
+                list.hits.append(
+                    HitRegion(
+                        status, .feedbackStatus,
+                        "This preview contains the beginning of the file. Copy includes only this preview. Open the editor to read the complete text.",
+                        accessibilityLabel: "Partial source preview"))
+            }
+        }
+        if source.isEmpty {
+            UIContentState.draw(
+                "Empty file", detail: "There is no text to display.", icon: .artifact, in: body,
+                into: &list)
+        } else {
+            layout.draw(in: body, scroll: scroll, lineNumbers: lineNumbers, into: &list)
+        }
+    }
+}

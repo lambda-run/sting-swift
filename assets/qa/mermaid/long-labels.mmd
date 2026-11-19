@@ -1,0 +1,7 @@
+flowchart TD
+    subgraph LongTitle [A deliberately long container title that must wrap without colliding with the diagram underneath]
+        Start["A request containing a long Unicode description: café, 中文, and 🐝"] --> Decision{"Does the incoming request satisfy every required validation rule before it can be committed?"}
+        Decision -->|"Yes: preserve every field and continue safely"| Save["Save the transaction and publish the resulting event to downstream consumers"]
+        Decision -->|"No: return an explanation<br>and allow the user to correct it"| Retry[Try again]
+        Retry --> Start
+    end
