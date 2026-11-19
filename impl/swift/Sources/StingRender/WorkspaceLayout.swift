@@ -291,7 +291,8 @@ public struct WorkspaceLayout: Sendable {
     public func draw(
         snapshot: WorkspaceSnapshot, state: CanvasState, width: Double, height: Double,
         frames: [String: Rect], index suppliedIndex: WorkspaceIndex? = nil,
-        projection suppliedProjection: TreeProjection? = nil
+        projection suppliedProjection: TreeProjection? = nil,
+        scopedProjections: [String: TreeProjection] = [:]
     ) -> DisplayList {
         let index = suppliedIndex ?? WorkspaceIndex(snapshot)
         var projection = suppliedProjection
@@ -471,7 +472,7 @@ public struct WorkspaceLayout: Sendable {
                         scroll: state.paneScroll[pane.id] ?? 0,
                         at: state.animationTime, reduceMotion: state.reduceMotion, into: &list)
                 } else if let rootID = ResourceTreeScope.root(for: pane, index: index) {
-                    let scoped = TreeProjection(rows: rows(
+                    let scoped = scopedProjections[rootID] ?? TreeProjection(rows: rows(
                         snapshot: snapshot, state: state, index: index, rootID: rootID))
                     drawTree(snapshot: snapshot, index: index, projection: scoped, state: state,
                         paneID: pane.id, in: viewport, rootID: rootID, into: &list)

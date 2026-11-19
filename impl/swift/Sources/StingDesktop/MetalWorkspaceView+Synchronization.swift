@@ -14,7 +14,9 @@ extension MetalWorkspaceView {
         synchronizeResourcePanes()
         synchronizeInputHeight()
         prepareSessionNotebook()
-        rememberPaneLayout()
+        // Wheel events save once after momentum ends. Explicit layout changes
+        // can still call rememberPaneLayout directly during a scroll burst.
+        if scrollSaveTask == nil { rememberPaneLayout() }
     }
 
     func revealNewSessions() {

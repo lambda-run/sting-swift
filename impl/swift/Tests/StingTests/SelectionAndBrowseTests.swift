@@ -57,11 +57,17 @@ struct SelectionAndBrowseTests {
             state.panes = .leaf(Pane(id: "pane", resourceID: root.id))
             let scoped = WorkspaceLayout().draw(snapshot: full, state: state,
                 width: 1200, height: 600, frames: [:])
+            let projection = TreeProjection(rows: WorkspaceLayout().rows(
+                snapshot: full, state: state, rootID: root.id))
+            let cached = WorkspaceLayout().draw(snapshot: full, state: state,
+                width: 1200, height: 600, frames: [:], scopedProjections: [root.id: projection])
             state.panes = .leaf(Pane(id: "pane", tab: PaneTab(resourceID: nil, content: .tree, navigationMode: .tree)))
             let global = WorkspaceLayout().draw(snapshot: detached, state: state,
                 width: 1200, height: 600, frames: [:])
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
+            #expect(try encoder.encode(scoped.commands) == encoder.encode(cached.commands))
+            #expect(try encoder.encode(scoped.hits) == encoder.encode(cached.hits))
             let treeHits: (DisplayList) -> [HitRegion] = { $0.hits.filter { $0.action == .select || $0.action == .expand } }
             #expect(try encoder.encode(treeHits(scoped)) == encoder.encode(treeHits(global)))
             let top = try #require(treeHits(scoped).first?.rect.y)

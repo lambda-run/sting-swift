@@ -68,13 +68,15 @@ extension MetalWorkspaceView {
         let previousProjection = projectionKey
         let projection = globalTreeProjection()
         updateTreeMotion(projection, changed: previousProjection != projectionKey, at: now)
+        refreshScopedProjections()
         updateOpenViews(at: now)
         updateInspectors()
         canvas.preparedDocuments = documentPreviews.prepared
         canvas.defersDocumentPreparation = true
         renderer.frame = layoutEngine.draw(
             snapshot: store.snapshot, state: canvas, width: bounds.width, height: bounds.height,
-            frames: motion.current, index: store.index, projection: projection)
+            frames: motion.current, index: store.index, projection: projection,
+            scopedProjections: scopedProjections)
         if canvas.messageRunTarget != nil,
             !renderer.frame.hits.contains(where: { $0.action == .messageRunSurface }) {
             canvas.messageRunTarget = nil
@@ -548,10 +550,28 @@ extension MetalWorkspaceView {
         if let pane = pane ?? treeNavigationPane,
             let rootID = ResourceTreeScope.root(for: pane, index: store.index)
         {
-            return TreeProjection(rows: layoutEngine.rows(
-                snapshot: store.snapshot, state: canvas, index: store.index, rootID: rootID))
+            refreshScopedProjections()
+            if let projection = scopedProjections[rootID] { return projection }
         }
         return globalTreeProjection()
+    }
+    private func refreshScopedProjections() {
+        let roots = Set(canvas.panes.leaves.compactMap {
+            ResourceTreeScope.root(for: $0, index: store.index)
+        })
+        let key = TreeProjectionKey(revision: store.snapshot.revision, state: canvas)
+        if scopedProjectionKey != key {
+            scopedProjections.removeAll(keepingCapacity: true)
+            scopedProjectionKey = key
+        } else {
+            for root in scopedProjections.keys where !roots.contains(root) {
+                scopedProjections.removeValue(forKey: root)
+            }
+        }
+        for root in roots where scopedProjections[root] == nil {
+            scopedProjections[root] = TreeProjection(rows: layoutEngine.rows(
+                snapshot: store.snapshot, state: canvas, index: store.index, rootID: root))
+        }
     }
     private func globalTreeProjection() -> TreeProjection {
         let revision =

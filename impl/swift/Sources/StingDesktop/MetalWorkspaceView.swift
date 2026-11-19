@@ -205,6 +205,8 @@ final class MetalWorkspaceView: MTKView, NSDraggingSource {
     var onWorkspaceFramePresented: (() -> Void)?
     var onFirstFramePresented: (() -> Void)?
     var cachedProjection = TreeProjection(rows: [])
+    var scopedProjectionKey: TreeProjectionKey?
+    var scopedProjections: [String: TreeProjection] = [:]
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
