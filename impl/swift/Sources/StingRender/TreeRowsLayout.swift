@@ -5,13 +5,14 @@ import StingProtocol
 /// Only the focused message expands. All tree input paths share these offsets.
 public struct TreeRowsLayout: Sendable {
     public static let lineHeight = 19.0
-    public let viewport: Rect
-    public let count: Int
-    public let scroll: Double
+    private let layout: UIVirtualTree.RowLayout
+    public var viewport: Rect { layout.viewport }
+    public var count: Int { layout.count }
+    public var scroll: Double { layout.scroll }
     public let expandedIndex: Int?
     public let lines: [String]
     public let extraHeight: Double
-    public var contentHeight: Double { Double(count) * WorkspaceStyle.rowHeight + extraHeight }
+    public var contentHeight: Double { layout.contentHeight }
 
     public static func metricsWidth(in viewport: Rect) -> Double {
         let budget = max(0, min(viewport.width * 0.52 - 24, viewport.width - 240))
@@ -26,8 +27,6 @@ public struct TreeRowsLayout: Sendable {
         projection: TreeProjection, index: WorkspaceIndex, selectedID: String?, in viewport: Rect,
         scroll: Double = 0, numbered: Bool = false
     ) {
-        self.viewport = viewport
-        count = projection.rows.count
         if let id = selectedID, let position = projection.rowIndices[id], let node = index.node(id),
             node.isChatMessage
         {
@@ -49,44 +48,18 @@ public struct TreeRowsLayout: Sendable {
             expandedIndex = nil
             extraHeight = 0
         }
-        self.scroll = min(
-            max(0, scroll.isFinite ? scroll : 0), max(0, Double(count) * WorkspaceStyle.rowHeight + extraHeight - viewport.height))
+        layout = UIVirtualTree.RowLayout(
+            count: projection.rows.count, rowHeight: WorkspaceStyle.rowHeight,
+            in: viewport, scroll: scroll, expandedRow: expandedIndex, extraHeight: extraHeight)
     }
-
     public func offset(_ index: Int) -> Double {
-        Double(index) * WorkspaceStyle.rowHeight
-            + ((expandedIndex.map { $0 < index } ?? false) ? extraHeight : 0)
+        layout.offset(index)
     }
-
     public func row(_ index: Int, position: Double? = nil) -> Rect {
-        Rect(
-            viewport.x, viewport.y + (position ?? offset(index)) - scroll, viewport.width,
-            WorkspaceStyle.rowHeight + (expandedIndex == index ? extraHeight : 0))
+        layout.row(index, position: position)
     }
-
-    public var visibleRange: Range<Int> {
-        guard viewport.height > 0, count > 0 else { return 0..<0 }
-        func firstEnding(after value: Double) -> Int {
-            var low = 0, high = count
-            while low < high {
-                let middle = (low + high) / 2
-                if offset(middle + 1) <= value { low = middle + 1 } else { high = middle }
-            }
-            return low
-        }
-        let first = firstEnding(after: scroll)
-        var last = firstEnding(after: scroll + viewport.height)
-        if last < count, offset(last) < scroll + viewport.height { last += 1 }
-        return first..<max(first, min(count, last))
-    }
-
+    public var visibleRange: Range<Int> { viewport.height > 0 ? layout.visibleRange : 0..<0 }
     public func revealing(_ index: Int) -> Double {
-        guard count > 0 else { return 0 }
-        let i = min(max(0, index), count - 1), top = offset(i)
-        let bottom = offset(i + 1)
-        let desired =
-            bottom - top > viewport.height
-            ? top : max(0, min(scroll, top), bottom - viewport.height)
-        return min(max(0, contentHeight - viewport.height), desired)
+        layout.revealing(index)
     }
 }

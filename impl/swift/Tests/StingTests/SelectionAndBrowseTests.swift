@@ -103,6 +103,45 @@ struct SelectionAndBrowseTests {
         #expect(!state.isExpanded(root, rootID: root.id))
     }
 
+    @Test func scrolledWorkspaceTreeKeepsMetricColumnsMultiSelectionAndRowTargets() throws {
+        let root = ResourceNode(id: "root", title: "Workspace", content: .workspace)
+        let folders = (0..<50).map { (row: Int) in
+            ResourceNode(id: "folder-\(row)", parentID: root.id, title: "Folder \(row)",
+                content: .directory(path: "/tmp/folder-\(row)"), metrics: Metrics(tokens: row))
+        }
+        let snapshot = WorkspaceSnapshot(nodes: [root] + folders)
+        let index = WorkspaceIndex(snapshot), engine = WorkspaceLayout()
+        var state = CanvasState()
+        state.sidebar = false
+        state.panes = .leaf(Pane(id: "tree", content: .tree))
+        state.treeScroll = 25 * WorkspaceStyle.rowHeight
+        let projection = TreeProjection(rows: engine.rows(snapshot: snapshot, state: state, index: index))
+        let order = projection.rows.map { $0.0.id }
+        var selection = RowSelection()
+        selection.select("folder-1", gesture: .replace, visible: order)
+        selection.select("folder-24", gesture: .extend, visible: order)
+        selection.select("folder-25", gesture: .toggle, visible: order)
+        #expect(selection.ids.count == 25)
+        state.selectedIDs = selection.ids
+        state.selectedID = selection.focus
+        let display = engine.draw(snapshot: snapshot, state: state, width: 1100, height: 240,
+            frames: [:], index: index, projection: projection)
+        let rows = display.hits.filter { $0.action == .select }
+        #expect(rows.count <= 7 && !rows.contains { $0.value == "folder-1" })
+        for id in ["folder-24", "folder-25"] {
+            let row = try #require(rows.first { $0.value == id })
+            let disclosure = try #require(display.hits.first { $0.action == .expand && $0.value == id })
+            #expect(row.accessibilityLabel?.contains(", selected") == true)
+            #expect(display.hit(x: disclosure.rect.x + 1, y: disclosure.rect.y + 1)?.value == id)
+            #expect(display.hit(x: disclosure.rect.x + 1, y: disclosure.rect.y + 1)?.action == .expand)
+            #expect(display.hit(x: row.rect.x + 300, y: row.rect.y + 4)?.action == .select)
+        }
+        #expect(display.commands.contains { command in
+            if case .rightText(_, "25 tokens", _, _, _) = command { return true }
+            return false
+        })
+    }
+
     @Test func sourceSelectionKeepsTabsUnicodeAndFullDocumentWhileScrolled() throws {
         let text = "\tlet face = \"🗡️\"\n" + String(repeating: "next line\n", count: 100)
         var list = DisplayList(width: 700, height: 100)
