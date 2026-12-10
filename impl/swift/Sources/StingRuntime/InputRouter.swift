@@ -190,11 +190,12 @@ public enum InputRouter {
         guard !input.split(whereSeparator: { $0.isWhitespace }).contains("--") else {
             return false
         }
+        if words.dropFirst().contains("please") { return true }
         let phrases = [
             ["can", "you"], ["could", "you"], ["would", "you"], ["for", "me"],
             ["and", "explain"], ["and", "tell"], ["and", "show"], ["why", "did"], ["what", "does"],
         ]
-        return words.dropFirst().contains("please") || phrases.contains { phrase in
+        return phrases.contains { phrase in
             words.count >= phrase.count
                 && (0...words.count - phrase.count).contains {
                     Array(words[$0..<$0 + phrase.count]) == phrase
