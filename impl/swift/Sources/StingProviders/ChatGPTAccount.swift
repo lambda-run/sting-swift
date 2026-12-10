@@ -116,7 +116,7 @@ public actor ChatGPTAccount: ModelProvider {
             continuation.onTermination={ @Sendable _ in task.cancel() }
         }
     }
-    private static func tokenRequest(_ fields:[String:String]) async throws -> [String:Any] {
+    private static func tokenRequest(_ fields:[String:String]) async throws -> sending [String:Any] {
         var request=URLRequest(url:URL(string:"https://auth.openai.com/api/accounts/oauth/token")!)
         request.httpMethod="POST"; request.setValue("application/x-www-form-urlencoded",forHTTPHeaderField:"Content-Type")
         var components=URLComponents(); components.queryItems=fields.map { URLQueryItem(name:$0.key,value:$0.value) }
