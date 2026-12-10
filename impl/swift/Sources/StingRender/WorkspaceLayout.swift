@@ -288,8 +288,8 @@ public struct WorkspaceLayout: Sendable {
         if children>0 { entries.append(("Items",MetricFormatting.count(children))) }
         if let value=metrics.cpuPercent { entries.append(("CPU",MetricFormatting.decimal(value)+"%")) }
         if let value=metrics.memoryBytes { entries.append(("Memory",Self.bytes(value))) }
-        if let value=metrics.receiveBytesPerSecond { entries.append(("Download",Self.rate(value))) }
-        if let value=metrics.sendBytesPerSecond { entries.append(("Upload",Self.rate(value))) }
+        if let value=metrics.receiveBytesPerSecond { entries.append(("Download",MetricFormatting.rate(value))) }
+        if let value=metrics.sendBytesPerSecond { entries.append(("Upload",MetricFormatting.rate(value))) }
         if let value=metrics.processCount { entries.append(("Processes",MetricFormatting.count(value))) }
         if let value=metrics.portCount { entries.append(("Ports",MetricFormatting.count(value))) }
         if let value=metrics.tokens { entries.append(("Tokens",Self.tokens(value))) }
@@ -308,7 +308,6 @@ public struct WorkspaceLayout: Sendable {
     }
     private static func tokens(_ n:Int?)->String { n.map(MetricFormatting.count) ?? "—" }
     private static func bytes(_ n:Int64?)->String { n.map { MetricFormatting.bytes(Double($0)) } ?? "—" }
-    private static func rate(_ value:Double)->String { MetricFormatting.rate(value) }
     private static func value(_ column:MetricColumn,node:ResourceNode,metrics:Metrics)->String {
         switch column {
         case .status: return node.isDemo ? "Example":node.status.rawValue
@@ -319,8 +318,8 @@ public struct WorkspaceLayout: Sendable {
         case .bandwidth: return metrics.networkBytesPerSecond.map { MetricFormatting.rate($0) } ?? "—"
         case .processes: return metrics.processCount.map { MetricFormatting.count($0)+" procs" } ?? "—"
         case .ports: return metrics.portCount.map { MetricFormatting.count($0)+" ports" } ?? "—"
-        case .download: return metrics.receiveBytesPerSecond.map { "↓ "+Self.rate($0) } ?? "—"
-        case .upload: return metrics.sendBytesPerSecond.map { "↑ "+Self.rate($0) } ?? "—"
+        case .download: return metrics.receiveBytesPerSecond.map { "↓ "+MetricFormatting.rate($0) } ?? "—"
+        case .upload: return metrics.sendBytesPerSecond.map { "↑ "+MetricFormatting.rate($0) } ?? "—"
         case .cpuUser: return metrics.cpuUserPercent.map { MetricFormatting.decimal($0)+"% user" } ?? "—"
         case .cpuSystem: return metrics.cpuSystemPercent.map { MetricFormatting.decimal($0)+"% system" } ?? "—"
         case .frequency: return metrics.cpuFrequencyHz.map { String(format:"%.2f GHz",$0/1_000_000_000) } ?? "—"
