@@ -2,6 +2,8 @@ name: Verify cleanup PR
 on:
   push:
     branches: ["verify/inline-cleanup-main"]
+  pull_request:
+    branches: ["refactor/inline-cleanup-main"]
 permissions:
   contents: read
 jobs:
