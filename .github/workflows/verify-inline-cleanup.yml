@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +17,10 @@ jobs:
           persist-credentials: false
       - name: Verify PR source
         run: test "$(git rev-parse HEAD)" = "a6a0156da30247b384e6e2af14fe3d641034035e"
+      - name: Record Swift toolchain
+        run: |
+          xcodebuild -version
+          swift --version
       - name: Release build
         run: swift build -c release --jobs 3
       - name: Run all tests
