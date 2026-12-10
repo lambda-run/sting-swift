@@ -588,7 +588,12 @@ private extension WorkspaceEngine {
         let owned=parent.map { SessionIdentity.shells(for:$0,snapshot:state) } ?? []
         let direct=owned.last { $0.execution?.targetID==target?.id && shells[$0.id] != nil }
             ?? state.children(of:owner).last { $0.execution?.isSession==true && $0.execution?.targetID==target?.id && shells[$0.id] != nil }
-        let existing=previous.flatMap { shells[$0] != nil && state.node($0)?.execution?.targetID==target?.id ? $0:nil } ?? direct?.id
+        let existing: String?
+        if let previous, shells[previous] != nil, state.node(previous)?.execution?.targetID == target?.id {
+            existing = previous
+        } else {
+            existing = direct?.id
+        }
         let sessionID:String,session:BashSession,isNew:Bool
         if let existing,let running=shells[existing] { sessionID=existing; session=running; isNew=false }
         else {
