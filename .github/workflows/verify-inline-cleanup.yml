@@ -1,0 +1,21 @@
+name: Verify cleanup PR
+on:
+  push:
+    branches: ["verify/inline-cleanup-main"]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f154ce2a9cab4351749be339787bd7c1f4684cdb
+          persist-credentials: false
+      - name: Verify PR source
+        run: test "$(git rev-parse HEAD)" = "f154ce2a9cab4351749be339787bd7c1f4684cdb"
+      - name: Release build
+        run: swift build -c release --jobs 3
+      - name: Run all tests
+        run: swift test --jobs 3
