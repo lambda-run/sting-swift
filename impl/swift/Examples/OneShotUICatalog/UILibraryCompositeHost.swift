@@ -664,10 +664,8 @@ import OneShotUICatalogSupport
     private func clearPreview() {
         previewEpoch &+= 1
         previewGeneration = nil
-        if previewHasResponder {
-            if let canvas, canvas.window?.makeFirstResponder(canvas) == true {
-                hooks.setFocused(nil)
-            }
+        if previewHasResponder, let canvas, canvas.window?.makeFirstResponder(canvas) == true {
+            hooks.setFocused(nil)
         }
         preview?.onCompletion = nil
         preview?.remove()

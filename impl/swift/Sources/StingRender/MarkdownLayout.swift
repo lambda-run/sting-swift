@@ -204,7 +204,7 @@ struct MarkdownLayout: Sendable {
                 let start = text.utf16.count,
                     expanded = SourceTextRenderer.expandedSelectionLine(source)
                 let runs = lexer.highlight(expanded.text)
-                for chunk in Self.chunks(
+                for chunk in TextTypography.chunks(
                     expanded.text, width: width - 60, size: 12.5, mono: true,
                     cancellable: cancellable)
                 {
@@ -337,7 +337,7 @@ struct MarkdownLayout: Sendable {
             let runs = InlineMarkdown.parse(body, ink: ink, bold: bold)
             let plain = runs.map(\.text).joined()
             let top = height
-            for chunk in Self.chunks(
+            for chunk in TextTypography.chunks(
                 runs: runs, width: width - x - Self.inset, size: size, mono: false, cancellable: cancellable
             ) {
                 let subruns = InlineMarkdown.slice(
@@ -413,7 +413,7 @@ struct MarkdownLayout: Sendable {
             height += 36
             var offset = 0
             for line in raw.components(separatedBy: "\n") {
-                for chunk in Self.chunks(
+                for chunk in TextTypography.chunks(
                     line, width: max(1, width - 56), size: 12.5, mono: true,
                     cancellable: cancellable)
                 {
@@ -490,7 +490,7 @@ struct MarkdownLayout: Sendable {
                 if width - Self.inset - cursor < max(4, size * 0.4), !items.isEmpty { flush(&state) }
                 var remaining = run
                 remaining.text = value.substring(from: offset)
-                let chunks = Self.chunks(
+                let chunks = TextTypography.chunks(
                     runs: [remaining], width: max(1, width - Self.inset - cursor), size: size,
                     mono: run.style?.code == true)
                 guard let first = chunks.first, !first.text.isEmpty else { break }
@@ -569,7 +569,7 @@ struct MarkdownLayout: Sendable {
                         [StyledTextRun(label + ": ", .muted, style: TextStyle(bold: true))]
                         + InlineMarkdown.parse(c < values.count ? values[c] : "")
                     let content = runs.map(\.text).joined(), start = text.utf16.count
-                    for chunk in Self.chunks(
+                    for chunk in TextTypography.chunks(
                         runs: runs, width: max(1, available - 2 * cellInset), size: 13, mono: false,
                         cancellable: cancellable)
                     {
@@ -607,7 +607,7 @@ struct MarkdownLayout: Sendable {
                 let runs = InlineMarkdown.parse(c < values.count ? values[c] : "", bold: r == 0)
                 let content = runs.map(\.text).joined(), start = text.utf16.count
                 var y = top + 9
-                for chunk in Self.chunks(
+                for chunk in TextTypography.chunks(
                     runs: runs, width: max(1, column - 2 * cellInset), size: 13, mono: false,
                     cancellable: cancellable)
                 {
@@ -697,16 +697,5 @@ struct MarkdownLayout: Sendable {
                     ? .video : value.hasPrefix("<audio") ? .audio : .image)
         }
         return nil
-    }
-    static func chunks(
-        _ text: String, width: Double, size: Double, mono: Bool, cancellable: Bool = false
-    ) -> [(text: String, start: Int)] {
-        TextTypography.chunks(text, width: width, size: size, mono: mono, cancellable: cancellable)
-    }
-    static func chunks(
-        runs: [StyledTextRun], width: Double, size: Double, mono: Bool, cancellable: Bool = false
-    ) -> [(text: String, start: Int)] {
-        TextTypography.chunks(
-            runs: runs, width: width, size: size, mono: mono, cancellable: cancellable)
     }
 }

@@ -20,9 +20,6 @@ struct MediaCardsGalleryTests {
         state.draw(in: body, into: &list)
         return list
     }
-    private func json(_ commands: [DrawCommand]) throws -> Data {
-        return try canonicalTestJSON(commands)
-    }
     @Test func exactFourCardsAndArtworkRecipesAreRetained() {
         let contents = UILibraryMediaCardsFixture.contents,
             recipes = UILibraryMediaCardsFixture.recipes
@@ -121,12 +118,12 @@ struct MediaCardsGalleryTests {
     }
     @Test func readOnlyDrawingAndSnapshotCopiesDoNotAlterReadinessOrContent() throws {
         var (state, body, viewport) = prepared(294, ready: true)
-        let copy = state, before = try json(drawing(copy, in: body).commands)
+        let copy = state, before = try canonicalTestJSON(drawing(copy, in: body).commands)
         _ = drawing(state, in: body)
         _ = drawing(state, in: body)
         state.prepare(in: body, viewport: viewport, at: 1, reducedMotion: true)
         #expect(state.loaded && !copy.loaded && copy.models.allSatisfy(\.loading))
-        #expect(try json(drawing(copy, in: body).commands) == before)
+        #expect(try canonicalTestJSON(drawing(copy, in: body).commands) == before)
         state.setImagesReady(false, at: .nan)
         state.prepare(in: Rect(.nan, 0, 294, 500), viewport: viewport, at: 2)
         #expect(state.loaded && state.lastTime == 1)

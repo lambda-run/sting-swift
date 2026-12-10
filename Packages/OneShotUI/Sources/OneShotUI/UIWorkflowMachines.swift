@@ -755,15 +755,22 @@ public extension UIWorkflowMachinesState {
             }
             let label = state.trigger ? machine?.event ?? "" : state.station
             let secs = String(format: "%gs", state.work ?? 0)
-            let sub =
-                state.hitl
-                ? "human approval"
-                : (state.work ?? 0) > 0
-                    ? (state.trigger ? secs : "agent · " + secs)
-                    : state.orch
-                        ? (state.guardLabel != nil
-                            ? "decision" : state.fork != nil ? "fork → join" : "orchestrator")
-                        : "trigger"
+            let sub: String
+            if state.hitl {
+                sub = "human approval"
+            } else if (state.work ?? 0) > 0 {
+                sub = state.trigger ? secs : "agent · " + secs
+            } else if state.orch {
+                if state.guardLabel != nil {
+                    sub = "decision"
+                } else if state.fork != nil {
+                    sub = "fork → join"
+                } else {
+                    sub = "orchestrator"
+                }
+            } else {
+                sub = "trigger"
+            }
             list.commands.append(
                 .styledText(
                     Rect(

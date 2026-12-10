@@ -59,9 +59,6 @@ import OneShotUICatalogSupport
                 nativeOverlayInputs: nativeInputs, presentation: presentation)
         }
     }
-    private func encoded(_ list: DisplayList) throws -> Data {
-        return try canonicalTestJSON(list)
-    }
     @Test func exactSourceNavigationAndOverlayOrderHasOneTargetPerCard() throws {
         #expect(
             Array(UILibrary.componentTitles[165...167]) == [
@@ -157,8 +154,8 @@ import OneShotUICatalogSupport
                 && state.overlayPorts.parts.rename.actualFocus == nil)
         let gpu = draw(state, width: 390, scroll: scroll, at: 1.3),
             native = draw(state, width: 390, scroll: scroll, at: 1.3, nativeInputs: [field.id])
-        let gpuJSON = String(decoding: try encoded(gpu), as: UTF8.self),
-            nativeJSON = String(decoding: try encoded(native), as: UTF8.self)
+        let gpuJSON = String(decoding: try canonicalTestJSON(gpu), as: UTF8.self),
+            nativeJSON = String(decoding: try canonicalTestJSON(native), as: UTF8.self)
         #expect(
             gpuJSON.contains("NativeDialogDistinctValue")
                 && !nativeJSON.contains("NativeDialogDistinctValue"))
@@ -212,7 +209,7 @@ import OneShotUICatalogSupport
                 let scroll = prepare(&state, index: index, width: width)
                 let a = draw(state, width: width, scroll: scroll),
                     b = draw(state, width: width, scroll: scroll)
-                #expect(try encoded(a) == encoded(b))
+                #expect(try canonicalTestJSON(a) == canonicalTestJSON(b))
                 #expect(UIDrawingLayer.inspect(a.commands) != nil)
                 #expect(
                     UILibrary.withComponentHeights(state: state) {

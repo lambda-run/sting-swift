@@ -337,35 +337,34 @@ extension MetalWorkspaceView {
         let internalFiles = !payload.ids.isEmpty && payload.ids.allSatisfy { id in
             store.index.node(id).flatMap(LocalFileDrop.filePath(of:)) != nil
         }
-        if treeSurface, externalFiles || internalFiles {
-            if let folder = ResourceDrop.fileDestination(
+        if treeSurface, (externalFiles || internalFiles),
+            let folder = ResourceDrop.fileDestination(
                 row: row.flatMap { store.index.node($0.value) },
                 scopedRoot: scopedRoot.flatMap { store.index.node($0) })
-            {
-                let target = folder.id
-                openDropPaneID = nil
-                tabDropTarget = nil
-                let mask = sender.draggingSourceOperationMask
-                let copy = externalFiles || NSEvent.modifierFlags.contains(.option)
-                let operation: NSDragOperation = copy ? .copy : .move
-                let drop = LocalFileDrop(
-                    source: externalFiles ? .files(payload.urls.map(\.path)) : .resources(payload.ids),
-                    folderID: target, copy: copy)
-                guard mask.contains(operation),
-                    !payload.urls.contains(where: \.hasDirectoryPath),
-                    (try? drop.entries(in: store.index)) != nil
-                else {
-                    clearDrop()
-                    return []
-                }
-                let hit = row?.value == target ? row : pane.flatMap { pane in
-                    motion.current[pane.id].map { HitRegion($0, .select, target) }
-                }
-                guard let hit else { clearDrop(); return [] }
-                fileDrop = drop
-                showDrop(on: hit, label: "\(copy ? "Copy" : "Move") into \(folder.title)")
-                return operation
+        {
+            let target = folder.id
+            openDropPaneID = nil
+            tabDropTarget = nil
+            let mask = sender.draggingSourceOperationMask
+            let copy = externalFiles || NSEvent.modifierFlags.contains(.option)
+            let operation: NSDragOperation = copy ? .copy : .move
+            let drop = LocalFileDrop(
+                source: externalFiles ? .files(payload.urls.map(\.path)) : .resources(payload.ids),
+                folderID: target, copy: copy)
+            guard mask.contains(operation),
+                !payload.urls.contains(where: \.hasDirectoryPath),
+                (try? drop.entries(in: store.index)) != nil
+            else {
+                clearDrop()
+                return []
             }
+            let hit = row?.value == target ? row : pane.flatMap { pane in
+                motion.current[pane.id].map { HitRegion($0, .select, target) }
+            }
+            guard let hit else { clearDrop(); return [] }
+            fileDrop = drop
+            showDrop(on: hit, label: "\(copy ? "Copy" : "Move") into \(folder.title)")
+            return operation
         }
         fileDrop = nil
         if let pane, !treeSurface, externalFiles || (pane.content == .resource && !payload.ids.isEmpty) {

@@ -386,8 +386,11 @@ extension WorkspaceEngine {
         for entry in state.messageQueue ?? [] where entry.status == .running {
             guard let id = entry.resultID, let node = state.node(id), node.status != .running else { continue }
             updateQueued(entry.id) {
-                $0.status = node.status == .complete ? .complete
-                    : node.status == .cancelled ? .cancelled : .failed
+                switch node.status {
+                case .complete: $0.status = .complete
+                case .cancelled: $0.status = .cancelled
+                default: $0.status = .failed
+                }
                 if $0.status == .failed { $0.detail = node.output }
             }
         }

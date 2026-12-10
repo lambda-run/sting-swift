@@ -115,7 +115,9 @@ public struct ComputedColumn: Codable, Equatable, Sendable {
         guard display != .text else { return nil }
         switch source {
         case .text: return nil
-        case .collector: return error == nil ? samples.last.flatMap { $0.isFinite ? $0 : nil } : nil
+        case .collector:
+            guard error == nil, let sample = samples.last, sample.isFinite else { return nil }
+            return sample
         case .metric(let column, let scope):
             let metrics = scope == .resource ? node.metrics : index.aggregate(node.id)
             guard let source = column.measurementUnit, let value = column.number(in: metrics),

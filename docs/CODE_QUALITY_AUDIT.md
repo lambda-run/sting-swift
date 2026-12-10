@@ -13,6 +13,10 @@ For a diagnostics audit, pass one source file to Luna per invocation.
 scripts/checks/audit-source-file.sh impl/swift/Sources/StingRuntime/WorkspaceEngine.swift
 ```
 
+Use `--simplify` with a single path to review forwarding functions and conditional
+logic. Before inlining a candidate, check its callers, public interface, and
+behavior when evaluated through a protocol, selector, or actor boundary.
+
 The runner sends the selected file to `gpt-6-luna` through Codex and prints the
 review. Each invocation starts a fresh session. For a batch, select the files
 first and invoke the runner once per path. In Work Mode, assign one file at a

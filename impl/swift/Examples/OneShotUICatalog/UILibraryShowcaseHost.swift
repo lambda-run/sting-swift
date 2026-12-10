@@ -43,7 +43,6 @@ import OneShotUICatalogSupport
         (bodies[158]?.clipped(to: viewport).height ?? 0) > 0
             || fullAudio.clipped(to: viewport).height > 0
     }
-    private func time() -> Double { hooks.clock() }
     func synchronize(
         bodies: [Int: OneShotUI.Rect], fullAudio: OneShotUI.Rect, viewport: OneShotUI.Rect,
         at now: Double, available: Bool
@@ -85,7 +84,7 @@ import OneShotUICatalogSupport
     @discardableResult func activate(_ hit: HitRegion) -> Bool {
         let id = hit.keyboardID ?? hit.value
         guard !removed, available, UILibraryShowcasePortsState.owns(id) else { return false }
-        let now = time()
+        let now = hooks.clock()
         var state = hooks.read()
         let handled = state.activate(hit, at: now)
         hooks.write(state)
@@ -101,7 +100,7 @@ import OneShotUICatalogSupport
     }
     func focus(_ id: String) -> Bool {
         guard !removed else { return false }
-        let now = time()
+        let now = hooks.clock()
         var state = hooks.read()
         guard UILibraryShowcasePortsState.owns(id), available else {
             state.comparison.focus(nil, at: now)
@@ -115,7 +114,7 @@ import OneShotUICatalogSupport
     }
     func key(_ event: NSEvent) -> Bool {
         if !removed, isCapturing, [48, 53].contains(event.keyCode) {
-            cancel(at: time())
+            cancel(at: hooks.clock())
             if event.keyCode == 53 {
                 hooks.invalidate()
                 return true
@@ -131,7 +130,7 @@ import OneShotUICatalogSupport
             121: "PageDown",
         ]
         guard let key = names[event.keyCode] else { return false }
-        let now = time()
+        let now = hooks.clock()
         var state = hooks.read()
         if id.hasPrefix("media.compact.full.") {
             let s = state.audio.sharedSnapshot,
@@ -169,7 +168,7 @@ import OneShotUICatalogSupport
         guard !removed, available, event.buttonNumber == 0,
             event.modifierFlags.intersection([.command, .control, .option]).isEmpty, let hit
         else { return false }
-        let id = hit.keyboardID ?? hit.value, now = time()
+        let id = hit.keyboardID ?? hit.value, now = hooks.clock()
         var state = hooks.read()
         if id == UILibrary.sharedAudioSeekID {
             fullCapture = true
@@ -185,7 +184,7 @@ import OneShotUICatalogSupport
     }
     func drag(_ event: NSEvent, at point: CGPoint) -> Bool {
         guard !removed, available, isCapturing else { return false }
-        let now = time()
+        let now = hooks.clock()
         var state = hooks.read()
         if fullCapture {
             _ = state.audio.seekShared(fraction: fraction(point), at: now)
@@ -199,7 +198,7 @@ import OneShotUICatalogSupport
     }
     func end(at point: CGPoint) {
         guard !removed, isCapturing else { return }
-        let now = time()
+        let now = hooks.clock()
         var state = hooks.read()
         if fullCapture {
             fullCapture = false

@@ -105,10 +105,10 @@ public struct UILibraryProfileState: Sendable {
         -> Bool
     {
         guard now.isFinite, now >= lastTime, available, let focused else { return false }
-        if key == "Enter" || key == " " {
-            if focused == Self.id + ".follow" || focused == Self.id + ".message" {
-                return activate(focused, at: now)
-            }
+        if key == "Enter" || key == " ",
+            focused == Self.id + ".follow" || focused == Self.id + ".message"
+        {
+            return activate(focused, at: now)
         }
         guard focused.hasPrefix(Self.id + ".tab.") else { return false }
         let handled = model.key(key, focused: String(focused.dropFirst(Self.id.count + 1)), at: now)

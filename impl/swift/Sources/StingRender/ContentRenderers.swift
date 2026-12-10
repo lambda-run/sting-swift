@@ -217,7 +217,7 @@ public struct MarkdownRenderer: ContentRenderer {
         cache.layout(markdown, width: width).height
     }
     public static func wrap(_ text: String, width: Double, size: Double) -> [String] {
-        MarkdownLayout.chunks(text, width: width, size: size, mono: false).map(\.text)
+        TextTypography.chunks(text, width: width, size: size, mono: false).map(\.text)
     }
 
 }
@@ -372,13 +372,11 @@ public struct RendererRegistry: Sendable {
             list.commands.append(.clip(rect))
             defer { list.commands.append(.unclip) }
             var image = rect.inset(16)
-            if URL(fileURLWithPath: path).pathExtension.lowercased() == "svg" {
-                if let owner {
-                    UIControls.button(
-                        "View source", in: Rect(image.x, image.y, 112, 30), variant: .ghost,
-                        action: .resourceText, value: owner, into: &list)
-                    image = Rect(image.x, image.y + 36, image.width, max(0, image.height - 36))
-                }
+            if URL(fileURLWithPath: path).pathExtension.lowercased() == "svg", let owner {
+                UIControls.button(
+                    "View source", in: Rect(image.x, image.y, 112, 30), variant: .ghost,
+                    action: .resourceText, value: owner, into: &list)
+                image = Rect(image.x, image.y + 36, image.width, max(0, image.height - 36))
             }
             list.commands.append(.imagePreview(image, path, true))
             return

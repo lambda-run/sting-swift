@@ -23,6 +23,32 @@ private struct BranchModel: ModelProvider {
 }
 
 struct MessageActionsTests {
+    @Test func editingAReplyDropsStaleProviderItemsFromEveryTurn() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("workspace.json")
+        let chat = ResourceNode(title: "Chat", content: .conversation)
+        var reply = ResourceNode(parentID: chat.id, title: "Reply", content: .message(role: .assistant, body: "Original"))
+        let call = ActionCall(id: "lookup", name: "read", arguments: [:])
+        let result = ActionResult(callID: call.id, content: .string("Evidence"))
+        reply.modelTurns = [
+            ModelTurn(role: .assistant, content: "Earlier", toolCalls: [call], providerFormat: .responses, providerItems: [.string("earlier")]),
+            ModelTurn(role: .tool, content: "Evidence", toolResults: [result], providerFormat: .responses, providerItems: [.string("result")]),
+            ModelTurn(role: .assistant, content: "Original", providerFormat: .responses, providerItems: [.string("original")]),
+        ]
+        try WireCodec.encoder().encode(WorkspaceSnapshot(nodes: [chat, reply])).write(to: file)
+        let engine = try WorkspaceEngine(file: file)
+        let document = try #require(await engine.openDocument(reply.id))
+        _ = try await engine.saveDocument(document, text: "Edited")
+        #expect(await engine.snapshot().node(reply.id)?.modelTurns == [
+            ModelTurn(role: .assistant, toolCalls: [call]),
+            ModelTurn(role: .tool, content: "Evidence", toolResults: [result]),
+            ModelTurn(role: .assistant, content: "Edited"),
+        ])
+        await engine.shutdown()
+    }
+
     @Test func editingAndDeletingMessagesPreserveLaterMessagesAndSupportUndo() async throws {
         let engine = try WorkspaceEngine()
         let root = try #require(await engine.send(.create(parentID: nil, title: "Chat", content: .conversation)))

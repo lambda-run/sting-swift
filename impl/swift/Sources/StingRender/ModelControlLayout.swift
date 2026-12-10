@@ -66,15 +66,13 @@ public struct ModelControls: Sendable {
     fileprivate func drawDecoration(
         width: Double, celebration: Double, into list: inout DisplayList
     ) {
-        if !speeds.isEmpty {
-            if options.speed == .fast {
-                let y = 42 + Double(actions.firstIndex(of: .speed) ?? 0) * Self.sliderHeight
-                let t = min(1, max(0, celebration)), bounce = sin(t * .pi)
-                list.commands.append(
-                    .rotatedIcon(
-                        Rect(width - 98, y - 2 - bounce * 4, 16 + bounce * 2, 16 + bounce * 2),
-                        .rocket, .accent, -bounce * 0.12))
-            }
+        if !speeds.isEmpty, options.speed == .fast {
+            let y = 42 + Double(actions.firstIndex(of: .speed) ?? 0) * Self.sliderHeight
+            let t = min(1, max(0, celebration)), bounce = sin(t * .pi)
+            list.commands.append(
+                .rotatedIcon(
+                    Rect(width - 98, y - 2 - bounce * 4, 16 + bounce * 2, 16 + bounce * 2),
+                    .rocket, .accent, -bounce * 0.12))
         }
         list.text(
             options.speed == .fast ? ModelControlCopy.fastUsage : ModelControlCopy.chooseModel,

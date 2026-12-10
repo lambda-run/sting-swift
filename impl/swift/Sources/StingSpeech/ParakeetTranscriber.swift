@@ -183,8 +183,14 @@ public actor ParakeetTranscriber: SpeechTranscribing {
                     decoder!,
                     ["targets": targets, "target_length": targetLength, "h_in": h, "c_in": c])
             }
-            let advance =
-                duration > 0 ? duration : ((token == blank || emittedAtFrame >= 10) ? 1 : 0)
+            let advance: Int
+            if duration > 0 {
+                advance = duration
+            } else if token == blank || emittedAtFrame >= 10 {
+                advance = 1
+            } else {
+                advance = 0
+            }
             if advance > 0 {
                 t += advance
                 emittedAtFrame = 0

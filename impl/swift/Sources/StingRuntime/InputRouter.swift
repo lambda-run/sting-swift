@@ -148,7 +148,9 @@ public enum InputRouter {
         let textCommands: Set<String> = [
             "echo", "printf", "print", "grep", "egrep", "fgrep", "rg", "sed", "awk",
         ]
-        if textCommands.contains(URL(fileURLWithPath: command).lastPathComponent) { return false }
+        guard !textCommands.contains(URL(fileURLWithPath: command).lastPathComponent) else {
+            return false
+        }
         var words: [String] = [], word = "", quoted = false, quote: Character?, escaped = false
         func finish() {
             if !word.isEmpty {
@@ -185,7 +187,9 @@ public enum InputRouter {
         }
         finish()
         // `--` explicitly marks literal operands, including a file named please.
-        if input.split(whereSeparator: { $0.isWhitespace }).contains("--") { return false }
+        guard !input.split(whereSeparator: { $0.isWhitespace }).contains("--") else {
+            return false
+        }
         if words.dropFirst().contains("please") { return true }
         let phrases = [
             ["can", "you"], ["could", "you"], ["would", "you"], ["for", "me"],

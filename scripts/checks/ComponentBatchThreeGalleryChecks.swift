@@ -17,14 +17,11 @@ import OneShotUICatalogSupport
         print("Native batch-three checks passed: Diff, permission request and inline citations.")
     }
 
-    private static func frame(_ controller: UILibraryWindow) -> DisplayList {
-        GalleryCheckSupport.frame(controller)
-    }
     private static func hit(_ id: String, _ controller: UILibraryWindow, line: Int = #line)
         -> HitRegion
     {
         guard
-            let region = frame(controller).hits.first(where: {
+            let region = GalleryCheckSupport.frame(controller).hits.first(where: {
                 $0.value == id || $0.keyboardID == id
             })
         else {
@@ -38,7 +35,7 @@ import OneShotUICatalogSupport
             UILibrary.navigationScrollTarget(
                 index, width: controller.surface.bounds.width,
                 height: controller.surface.bounds.height))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
     }
     private static func key(_ code: UInt16, _ controller: UILibraryWindow) -> NSEvent {
         NativeCheckSupport.key(code, windowNumber: controller.window!.windowNumber,
@@ -69,7 +66,7 @@ import OneShotUICatalogSupport
         view.subviews.flatMap { [$0] + descendants($0) }
     }
     private static func drawnText(_ controller: UILibraryWindow) -> String {
-        frame(controller).commands.compactMap { command -> String? in
+        GalleryCheckSupport.frame(controller).commands.compactMap { command -> String? in
             switch command {
             case .text(_, let text, _, _, _), .rightText(_, let text, _, _, _),
                 .centerText(_, let text, _, _, _):
@@ -167,7 +164,7 @@ import OneShotUICatalogSupport
         }
         func status() -> String { target("status").accessibilityLabel ?? "" }
         func has(_ suffix: String) -> Bool {
-            frame(controller).hits.contains { $0.value == "permission.request." + suffix }
+            GalleryCheckSupport.frame(controller).hits.contains { $0.value == "permission.request." + suffix }
         }
         controller.handle(target("reset"))
         precondition(status().contains("Send an email"))
@@ -196,7 +193,7 @@ import OneShotUICatalogSupport
         subjectEditor.insertText(
             "   ", replacementRange: NSRange(location: 0, length: subjectEditor.string.utf16.count))
         precondition(controller.window!.makeFirstResponder(surface))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         precondition(!has("send"), "A native whitespace-only subject must disable Send now")
         precondition(controller.window!.makeFirstResponder(subject))
         let acceptedSubject = "  Launch café 👩🏽‍💻 update  "
@@ -210,7 +207,7 @@ import OneShotUICatalogSupport
             acceptedMessage,
             replacementRange: NSRange(location: 0, length: message.string.utf16.count))
         precondition(controller.window!.makeFirstResponder(surface))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         precondition(subject.stringValue == acceptedSubject && message.string == acceptedMessage)
         controller.handle(target("back"))
         controller.handle(target("preview"))
@@ -271,10 +268,10 @@ import OneShotUICatalogSupport
         // Leave enough room above the first inline anchor for its preview to
         // extend above the specimen card, proving it uses the global overlay.
         controller.scroll(-140)
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         func target(_ id: String) -> HitRegion { hit(id, controller) }
         func preview(_ index: Int) -> HitRegion? {
-            frame(controller).hits.first { $0.value == "citation.\(index).preview" }
+            GalleryCheckSupport.frame(controller).hits.first { $0.value == "citation.\(index).preview" }
         }
         let originalPointer = CGEvent(source: nil)?.location
         defer { if let originalPointer { CGWarpMouseCursorPosition(originalPointer) } }
@@ -288,12 +285,12 @@ import OneShotUICatalogSupport
             let rect = target(id).rect
             positionPointer(NSPoint(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2))
             surface.mouseMoved(with: mouse(.mouseMoved, rect, controller))
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
         }
         func leave() {
             positionPointer(NSPoint(x: -20, y: -20))
             surface.mouseExited(with: mouse(.mouseMoved, Rect(0, 0, 1, 1), controller))
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
         }
         let paragraph = target("citation.paragraph")
         let specimenTop = paragraph.rect.y - 76
@@ -307,7 +304,7 @@ import OneShotUICatalogSupport
                     + paragraph.rect.height,
                 "The source list must remain separate from inline anchors")
         }
-        let preceding = frame(controller).commands.compactMap { command -> Rect? in
+        let preceding = GalleryCheckSupport.frame(controller).commands.compactMap { command -> Rect? in
             if case .text(let rect, let text, _, _, _) = command,
                 text == "Most users finish onboarding in under 3 minutes"
             {
@@ -387,7 +384,7 @@ import OneShotUICatalogSupport
         jump(101, controller)
         let bottomAnchor = target("citation.0").rect
         controller.scroll(bottomAnchor.y - (surface.bounds.height - 32))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         controller.handle(target("citation.0"))
         try await wait(seconds: 1) { (preview(0)?.rect.width ?? 0) > 249 }
         let clamped = preview(0)!.rect

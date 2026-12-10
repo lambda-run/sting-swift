@@ -52,9 +52,6 @@ import StingRender
 }
 
 @MainActor enum FeedbackSurfaceChecks {
-    private static func frame(_ controller: SurfaceWindowController) -> DisplayList {
-        PreviewSurfaces.frame(controller)
-    }
     private static func text(_ list: DisplayList) -> [String] {
         list.commands.compactMap { command in
             switch command {
@@ -66,7 +63,7 @@ import StingRender
         }
     }
     private static func has(_ value: String, in controller: SurfaceWindowController) -> Bool {
-        text(frame(controller)).contains(value)
+        text(PreviewSurfaces.frame(controller)).contains(value)
     }
     private static func field(_ name: String, in controller: ConnectionController) -> NSTextField {
         controller.surface.subviews.compactMap { $0 as? NSTextField }.first {
@@ -95,7 +92,7 @@ import StingRender
         store: WorkspaceStore, notifications: NotificationController, output: URL, device: MTLDevice
     ) async throws {
         let table = try ConnectionController(store: store)
-        _ = frame(table)
+        _ = PreviewSurfaces.frame(table)
         var usageNode = ResourceNode(
             title: "Fixture usage", content: .message(role: .assistant, body: "OK"))
         usageNode.connectionUsage = [
@@ -138,16 +135,16 @@ import StingRender
         let controller = try ConnectionController(
             store: store, operations: network.operations, showsAccounts: false)
         defer { controller.close() }
-        _ = frame(controller)
+        _ = PreviewSurfaces.frame(controller)
         precondition(
-            !frame(controller).hits.contains { $0.action == .use },
+            !PreviewSurfaces.frame(controller).hits.contains { $0.action == .use },
             "A missing model must not expose Use connection")
         action(.load, in: controller)
         action(.load, in: controller)
         try await wait { network.loads.count == 1 }
         precondition(
             has("Loading…", in: controller)
-                && !frame(controller).hits.contains { $0.action == .load })
+                && !PreviewSurfaces.frame(controller).hits.contains { $0.action == .load })
         type("typed-model", into: "Model ID", in: controller)
         try PreviewSurfaces.export(
             controller, name: "connections-loading-light", theme: .light, device: device,
@@ -159,7 +156,7 @@ import StingRender
         try await wait { network.finishedLoads == 1 }
         precondition(
             has("Loading…", in: controller), "An old response must not finish the newer request")
-        precondition(!text(frame(controller)).contains("1 model available"))
+        precondition(!text(PreviewSurfaces.frame(controller)).contains("1 model available"))
         let models = (0..<12).map { String(format: "model-%02d", $0) }
         network.loads[1].continuation.resume(returning: models)
         try await wait { has("12 models available", in: controller) }
@@ -170,7 +167,7 @@ import StingRender
         try PreviewSurfaces.export(
             controller, name: "connections-loaded-light", theme: .light, device: device,
             output: output)
-        let menu = frame(controller).hits.first { $0.action == .models }!
+        let menu = PreviewSurfaces.frame(controller).hits.first { $0.action == .models }!
         controller.handle(menu)
         let panel = NSApp.windows.first { $0 is NSPanel && $0.isVisible }!
         func key(_ code: UInt16, _ characters: String) -> NSEvent {
@@ -207,7 +204,7 @@ import StingRender
         controller.handle(HitRegion(Rect(0, 0, 1, 1), .toggleSecret, "connection.key"))
         precondition(secret.revealed && secret.visible.stringValue == "fixture-private-key")
         precondition(
-            !text(frame(controller)).contains("fixture-private-key"),
+            !text(PreviewSurfaces.frame(controller)).contains("fixture-private-key"),
             "Key text must stay in the native editor")
         controller.handle(HitRegion(Rect(0, 0, 1, 1), .toggleSecret, "connection.key"))
         precondition(!secret.revealed && secret.visible.stringValue.isEmpty)
@@ -218,7 +215,7 @@ import StingRender
                 "Rejected fixture-private-key; check the endpoint and retry."))
         try await wait { has("Connection error", in: controller) }
         precondition(
-            !text(frame(controller)).joined().contains("fixture-private-key"),
+            !text(PreviewSurfaces.frame(controller)).joined().contains("fixture-private-key"),
             "Provider errors must not print the entered key")
         controller.surface.draw()
         let accessibility = (controller.surface.accessibilityChildren() ?? []).compactMap {
@@ -249,7 +246,7 @@ import StingRender
         action(.use, in: commitController)
         action(.use, in: commitController)
         try await wait { network.commits.count == 1 }
-        _ = frame(commitController)
+        _ = PreviewSurfaces.frame(commitController)
         precondition(!field("Model ID", in: commitController).isEditable)
         precondition(has("Connecting…", in: commitController))
         commitController.close()
@@ -272,13 +269,13 @@ import StingRender
         precondition(
             field("Model ID", in: auth).stringValue.isEmpty,
             "Account sign-in must not reuse a model from the API form")
-        _ = frame(auth)
+        _ = PreviewSurfaces.frame(auth)
         precondition(
-            frame(auth).hits.contains { $0.action == .chatGPTUsage },
+            PreviewSurfaces.frame(auth).hits.contains { $0.action == .chatGPTUsage },
             "A saved ChatGPT connection must offer Manage usage")
         precondition(
             field("Base URL", in: auth).isHidden && field("API or proxy key", in: auth).isHidden)
-        precondition(!frame(auth).hits.contains { $0.action == .protocol })
+        precondition(!PreviewSurfaces.frame(auth).hits.contains { $0.action == .protocol })
         try PreviewSurfaces.export(
             auth, name: "connections-account-light", theme: .light, device: device, output: output)
         action(.load, in: auth)
@@ -294,12 +291,12 @@ import StingRender
         try await wait { network.finishedSignIns == 2 }
         precondition(
             has("Request cancelled", in: auth)
-                && !text(frame(auth)).contains("An obsolete browser update"))
+                && !text(PreviewSurfaces.frame(auth)).contains("An obsolete browser update"))
         let restored = try ConnectionController(
             store: store, operations: network.operations, showsAccounts: false)
         defer { restored.close() }
         precondition(
-            frame(restored).hits.contains { $0.action == .claude },
+            PreviewSurfaces.frame(restored).hits.contains { $0.action == .claude },
             "Connect Claude must stay visible when ChatGPT is signed in")
         action(.claude, in: restored)
         precondition(
@@ -317,7 +314,7 @@ import StingRender
             revealedKey.visible.currentEditor() != nil,
             "Connect Claude must focus the active revealed key editor")
         type("api-only-model", into: "Model ID", in: restored)
-        restored.handle(frame(restored).hits.first { $0.action == .connection }!)
+        restored.handle(PreviewSurfaces.frame(restored).hits.first { $0.action == .connection }!)
         let sourcePanel = NSApp.windows.first { $0 is NSPanel && $0.isVisible }!
         for _ in 0..<20 {
             sourcePanel.keyDown(
@@ -344,12 +341,12 @@ import StingRender
         defer { probe.close() }
         type("gpt-6.1-sol", into: "Model ID", in: probe)
         precondition(
-            text(frame(probe)).contains("ChatGPT · fixture@example.invalid"),
+            text(PreviewSurfaces.frame(probe)).contains("ChatGPT · fixture@example.invalid"),
             "Connections must identify the signed-in account")
         action(.testConnection, in: probe)
         action(.testConnection, in: probe)
         try await wait { testRequests.count == 1 }
-        _ = frame(probe)
+        _ = PreviewSurfaces.frame(probe)
         precondition(!field("Model ID", in: probe).isEditable && testRequests[0].0 == "gpt-6.1-sol")
         testRequests[0].1.resume(
             throwing: ModelRequestFailure(
@@ -357,7 +354,7 @@ import StingRender
                 httpStatus: 200))
         try await wait { has("ChatGPT test blocked", in: probe) }
         precondition(
-            text(frame(probe)).joined().contains(ModelRequestFailure.chatGPTUsageLimitCode))
+            text(PreviewSurfaces.frame(probe)).joined().contains(ModelRequestFailure.chatGPTUsageLimitCode))
         try PreviewSurfaces.export(
             probe, name: "connections-direct-test-light", theme: .light, device: device,
             output: output)
@@ -390,8 +387,8 @@ import StingRender
         apiRequests[0].1.resume(returning: "claude-fixture replied: OK")
         try await wait { has("Connection works", in: claude) }
         precondition(network.commits.count == 1, "Testing must not save or switch connections")
-        let testHit = frame(claude).hits.first { $0.action == .testConnection }!
-        let feedbackHit = frame(claude).hits.first { $0.action == .feedbackStatus }!
+        let testHit = PreviewSurfaces.frame(claude).hits.first { $0.action == .testConnection }!
+        let feedbackHit = PreviewSurfaces.frame(claude).hits.first { $0.action == .feedbackStatus }!
         precondition(
             testHit.rect.y >= feedbackHit.rect.y + feedbackHit.rect.height,
             "The test button must not overlap status feedback")
@@ -399,7 +396,7 @@ import StingRender
         try await wait { apiRequests.count == 2 }
         apiRequests[1].1.resume(throwing: WorkspaceError.invalid("Rejected fixture-claude-key"))
         try await wait { has("Connection error", in: claude) }
-        precondition(!text(frame(claude)).joined().contains("fixture-claude-key"))
+        precondition(!text(PreviewSurfaces.frame(claude)).joined().contains("fixture-claude-key"))
         action(.testConnection, in: claude)
         try await wait { apiRequests.count == 3 }
         action(.cancel, in: claude)
@@ -444,7 +441,7 @@ import StingRender
                 && entryNetwork.loads[0].endpoint.apiKey == "existing-claude-key")
         entryNetwork.loads[0].continuation.resume(returning: ["claude-fixture"])
         try await wait { has("1 model available", in: entry) }
-        entry.handle(frame(entry).hits.first { $0.action == .authentication }!)
+        entry.handle(PreviewSurfaces.frame(entry).hits.first { $0.action == .authentication }!)
         let credentialPanel = NSApp.windows.first { $0 is NSPanel && $0.isVisible }!
         credentialPanel.keyDown(
             with: NSEvent.keyEvent(
@@ -491,7 +488,7 @@ import StingRender
                 kind: index.isMultiple(of: 2) ? .finished : .error,
                 title: "Fixture update \(index)", detail: "A readable update with a stable target.")
         }
-        var list = frame(controller)
+        var list = PreviewSurfaces.frame(controller)
         let viewport = list.commands.compactMap {
             if case .clip(let rect) = $0 { return rect }
             return nil
@@ -514,13 +511,13 @@ import StingRender
                 && rows.contains { $0.accessibilityLabel?.contains("Finished") == true })
         controller.handle(list.hits.first { $0.action == .readAll }!)
         precondition(
-            store.unreadCount == 0 && !frame(controller).hits.contains { $0.action == .readAll })
+            store.unreadCount == 0 && !PreviewSurfaces.frame(controller).hits.contains { $0.action == .readAll })
         let dismissed = list.hits.first { $0.action == .dismiss }!
         precondition(dismissed.accessibilityLabel?.hasPrefix("Dismiss Fixture update") == true)
         controller.handle(dismissed)
         precondition(!store.inbox.notices.contains { $0.id == dismissed.value })
         controller.scroll(10_000)
-        list = frame(controller)
+        list = PreviewSurfaces.frame(controller)
         for hit in list.hits where hit.action == .select || hit.action == .dismiss {
             precondition(
                 hit.rect.y >= viewport.y
@@ -531,14 +528,14 @@ import StingRender
             output: output)
         store.dismissNotices(Set(store.inbox.notices.map(\.id)))
         precondition(
-            !frame(controller).hits.contains { $0.action == .select || $0.action == .dismiss })
+            !PreviewSurfaces.frame(controller).hits.contains { $0.action == .select || $0.action == .dismiss })
         for index in 0..<16 {
             store.recordNotice(
                 kind: .finished, title: "Motion fixture \(index)", detail: "Batch dismissal spacing"
             )
         }
         controller.scroll(-10_000)
-        _ = frame(controller)
+        _ = PreviewSurfaces.frame(controller)
         let notices = store.inbox.notices
         store.dismissNotices(
             Set(

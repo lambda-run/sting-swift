@@ -116,6 +116,14 @@ public struct AgentTubeGraph: Sendable {
     public func station(_ id: String) -> TubeStation? { stations.first { $0.id == id } }
     public func message(_ id: String) -> TubeMessage? { messages.first { $0.id == id } }
 
+    private static func workstream(for role: AgentTask.Role?) -> Int {
+        switch role {
+        case .reviewer: 2
+        case .builder: 1
+        case .coordinator, nil: 0
+        }
+    }
+
     public static func projectTasks(_ snapshot: WorkspaceSnapshot, index: WorkspaceIndex,
                                     includeWorkspaceActivity: Bool = false)
         -> [String: Self]
@@ -239,20 +247,18 @@ public struct AgentTubeGraph: Sendable {
                     preview: String(preview.prefix(140)).replacingOccurrences(of: "\n", with: " "))
                 if record.deliveryID != nil { message.mailboxEndedAt = node.createdAt }
                 if let taskID, let task = index.node(taskID)?.task {
-                    var roles = [
-                        task.agents[record.source.resourceID],
-                        task.agents[record.destination.resourceID],
-                    ].compactMap { $0 }
+                    var rank = max(
+                        workstream(for: task.agents[record.source.resourceID]),
+                        workstream(for: task.agents[record.destination.resourceID]))
                     if let name = node.actionCall?.name, let action = BuiltinAction.resolve(name), [.agentSend, .agentDelegate].contains(action) {
                         message.auxiliary = true
                         if let target = node.actionCall?.arguments["resourceID"]?.string,
                             let role = task.agents[target]
                         {
-                            roles.append(role)
+                            rank = max(rank, workstream(for: role))
                         }
                     }
-                    message.workstream =
-                        roles.contains(.reviewer) ? 2 : (roles.contains(.builder) ? 1 : 0)
+                    message.workstream = rank
                 }
                 buckets[workspace, default: []].append(message)
             }
@@ -267,8 +273,9 @@ public struct AgentTubeGraph: Sendable {
                 status: status, waitingForApproval: false, preview: String((entry.detail ?? entry.text).prefix(140)))
             if entry.status.isTerminal { message.mailboxEndedAt = entry.updatedAt }
             if let team = taskID.flatMap({ index.node($0)?.task }) {
-                let roles = [team.agents[record.destination.resourceID], team.agents[record.source.resourceID]]
-                message.workstream = roles.contains(.reviewer) ? 2 : (roles.contains(.builder) ? 1 : 0)
+                message.workstream = max(
+                    workstream(for: team.agents[record.destination.resourceID]),
+                    workstream(for: team.agents[record.source.resourceID]))
             }
             buckets[workspace, default: []].append(message)
         }

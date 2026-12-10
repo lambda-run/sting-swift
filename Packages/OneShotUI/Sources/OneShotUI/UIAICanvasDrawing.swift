@@ -21,7 +21,7 @@ public extension UIAICanvas {
         if let suggestion = nextSuggestion, g.suggestion.height > 0 {
             UIControls.button(
                 suggestion, in: g.suggestion, variant: .secondary,
-                state: focused == id + ".suggestion" ? .focused : .normal, icon: .star,
+                state: Self.buttonState(id + ".suggestion", focused: focused), icon: .star,
                 action: .choose, value: id + ".suggestion", into: &list)
         }
         list.commands.append(
@@ -45,9 +45,11 @@ public extension UIAICanvas {
         list.hits.append(input)
         UIControls.button(
             "", in: g.send, variant: .primary,
-            state: busy || !canRespond || UICommandPalette.sourceTrim(draft).isEmpty
-                ? .disabled : (focused == id + ".send" ? .focused : .normal), icon: .send,
-            action: .choose, value: id + ".send", accessibilityLabel: "Send", into: &list)
+            state: Self.buttonState(
+                id + ".send", focused: focused,
+                disabled: busy || !canRespond || UICommandPalette.sourceTrim(draft).isEmpty),
+            icon: .send, action: .choose, value: id + ".send", accessibilityLabel: "Send",
+            into: &list)
         list.commands.append(
             .line(
                 g.header.x, g.header.y + g.header.height, g.header.x + g.header.width,
@@ -65,18 +67,21 @@ public extension UIAICanvas {
             into: &list)
         UIControls.button(
             "", in: g.previous, variant: .ghost,
-            state: current == 0 || edit != nil
-                ? .disabled : (focused == id + ".previous" ? .focused : .normal),
+            state: Self.buttonState(
+                id + ".previous", focused: focused, disabled: current == 0 || edit != nil),
             icon: .chevronLeft, action: .choose, value: id + ".previous",
             accessibilityLabel: "Previous version", into: &list)
         list.commands.append(.centerText(g.version, "v\(current+1)", 12, .muted, true))
         UIControls.button(
             "", in: g.next, variant: .ghost,
-            state: current + 1 == versions.count || edit != nil
-                ? .disabled : (focused == id + ".next" ? .focused : .normal), icon: .chevronRight,
-            action: .choose, value: id + ".next", accessibilityLabel: "Next version", into: &list)
+            state: Self.buttonState(
+                id + ".next", focused: focused,
+                disabled: current + 1 == versions.count || edit != nil),
+            icon: .chevronRight, action: .choose, value: id + ".next",
+            accessibilityLabel: "Next version", into: &list)
         UIControls.button(
-            "", in: g.copy, variant: .ghost, state: focused == id + ".copy" ? .focused : .normal,
+            "", in: g.copy, variant: .ghost,
+            state: Self.buttonState(id + ".copy", focused: focused),
             icon: copyNote == "Copied" ? .check : .copy, action: .choose, value: id + ".copy",
             accessibilityLabel: copyNote ?? "Copy code", into: &list)
         list.commands.append(.clip(g.documentBody))
@@ -196,8 +201,8 @@ extension UIAICanvas {
                                 ], 12, true))
                         UIControls.button(
                             "View v\(tool.version)", in: frame(row.versionFrame), variant: .ghost,
-                            state: focused == id + ".version.\(tool.version-1)"
-                                ? .focused : .normal, action: .choose,
+                            state: Self.buttonState(
+                                id + ".version.\(tool.version-1)", focused: focused), action: .choose,
                             value: id + ".version.\(tool.version-1)", into: &list)
                     }
                 }
@@ -210,9 +215,8 @@ extension UIAICanvas {
                 if message.failure != nil {
                     UIControls.button(
                         "Retry", in: frame(row.retryFrame), variant: .ghost,
-                        state: busy
-                            ? .disabled
-                            : (focused == id + ".retry.\(message.id)" ? .focused : .normal),
+                        state: Self.buttonState(
+                            id + ".retry.\(message.id)", focused: focused, disabled: busy),
                         action: .choose, value: id + ".retry.\(message.id)", into: &list)
                 }
             }
@@ -341,11 +345,20 @@ extension UIAICanvas {
                 if frame.clipped(to: body).height > 0 {
                     UIControls.button(
                         label, in: frame, variant: .secondary,
-                        state: busy && !canRespond
-                            ? .disabled : (focused == id + ".askLine" ? .focused : .normal),
+                        state: Self.buttonState(
+                            id + ".askLine", focused: focused, disabled: busy && !canRespond),
                         action: .choose, value: id + ".askLine", into: &list)
                 }
             }
         }
+    }
+}
+
+private extension UIAICanvas {
+    static func buttonState(
+        _ value: String, focused: String?, disabled: Bool = false
+    ) -> UIControls.State {
+        guard !disabled else { return .disabled }
+        return focused == value ? .focused : .normal
     }
 }

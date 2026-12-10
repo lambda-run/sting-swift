@@ -1,6 +1,5 @@
 import Foundation
 import OneShotUI
-import OneShotUI
 
 public struct UIAccordionItem: Sendable, Equatable {
     public let id, title, content: String
@@ -45,12 +44,12 @@ public struct UIAccordionState: Sendable {
     @discardableResult public mutating func toggle(_ id: String) -> Bool {
         guard !disabled, items.contains(where: { $0.id == id && $0.enabled }) else { return false }
         if open.contains(id) {
-            if mode == .single(collapsible: false) { return false }
+            guard mode != .single(collapsible: false) else { return false }
             open.remove(id)
-        } else {
-            if mode != .multiple { open.removeAll() }
-            open.insert(id)
+            return true
         }
+        if mode != .multiple { open.removeAll() }
+        open.insert(id)
         return true
     }
     public enum Navigation: Sendable { case previous, next, first, last }

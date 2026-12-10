@@ -3,9 +3,8 @@ import Testing
 import OneShotUI
 
 @Suite("Local address autocomplete") struct AddressAutocompleteTests {
-    private func model() -> UIAddressAutocomplete { UIAddressAutocompleteFixtures.make() }
     @Test func authoredTenRecordsAndMinimumSubstringSearchRetainSourceOrder() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         #expect(m.addresses.count == 10 && m.values == .init())
         #expect(m.label == "Address" && m.placeholder == "Start typing, e.g. Bahn")
         for (query, expected) in [
@@ -48,7 +47,7 @@ import OneShotUI
         #expect(m.matches.isEmpty, "NEL is deliberately not ECMAScript trim whitespace")
     }
     @Test func actualFocusAcknowledgmentOpensWhileIntentAloneDoesNot() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.requestFocus(.street, at: 0)
         let intent = m.takeEffects()
         #expect(
@@ -63,7 +62,7 @@ import OneShotUI
         #expect(!m.shown && m.focused == .city)
     }
     @Test func pickEmitsWholeRecordBeforeZeroNinetyAndOneEightyMillisecondFills() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.advance(at: 1, visible: true, reducedMotion: false)
         m.input("Bahn", at: 1)
         _ = m.takeEffects()
@@ -91,7 +90,7 @@ import OneShotUI
                 && m.flashOpacity(.country) == 0 && !m.isAnimating)
     }
     @Test func subsequentPickCancelsPriorFillJobsButStreetTypingDoesNot() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.input("Bahn", at: 0)
         _ = m.pick(0, at: 0)
         m.advance(at: 0, visible: false, reducedMotion: false)
@@ -114,7 +113,7 @@ import OneShotUI
                 && fills.filter { $0 == .country }.count == 1)
     }
     @Test func pendingSourceFillCanOverwriteManualFieldEditAndStillRunsAfterBlur() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.input("Baker", at: 0)
         _ = m.pick(0, at: 0)
         m.input("manual postcode", field: .postcode, at: 0.05)
@@ -123,7 +122,7 @@ import OneShotUI
         #expect(m.values.postcode == "NW1 6XE" && m.values.country == "United Kingdom" && !m.open)
     }
     @Test func keyboardClampsProtectsCompositionLeavesCaretKeysAndConsumesOnlyOpenEscape() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.input("Ba", at: 0)
         for _ in 0..<8 { _ = m.key(.down, at: 0) }
         #expect(m.active == 4)
@@ -141,7 +140,7 @@ import OneShotUI
         #expect(!tab && !m.shown, "Closing Tab must preserve native traversal")
     }
     @Test func unmountCancelsPendingFillsRejectsStaleClockAndInvalidatesNativeEditors() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.input("Ba", at: 10)
         _ = m.pick(0, at: 10)
         let generation = m.generation
@@ -153,7 +152,7 @@ import OneShotUI
         #expect(
             !focus && m.values == captured && m.nextDeadline == nil && !m.isAnimating && m.disposed
                 && m.generation != generation)
-        var bad = model()
+        var bad = UIAddressAutocompleteFixtures.make()
         bad.input("Ba", at: 5)
         bad.input("wrong", at: 4)
         bad.input("wrong", at: .nan)
@@ -162,7 +161,7 @@ import OneShotUI
     @Test func formGeometryUsesOneColumnWithTwoToOneCityPostcodeAndTrueNativeContentFrames() throws
     {
         for coarse in [false, true] {
-            var m = model(), layout = UIAddressAutocompleteLayout()
+            var m = UIAddressAutocompleteFixtures.make(), layout = UIAddressAutocompleteLayout()
             layout.prepare(
                 &m, in: Rect(20, 40, 300, 206), viewport: Rect(0, 0, 390, 800), coarse: coarse)
             let street = try #require(layout.fields.first { $0.field == .street }),
@@ -185,7 +184,7 @@ import OneShotUI
         }
     }
     @Test func popupNeverFlipsAndRevealIsOnlyAnIntentOncePerOpenGeneration() throws {
-        var m = model(), layout = UIAddressAutocompleteLayout()
+        var m = UIAddressAutocompleteFixtures.make(), layout = UIAddressAutocompleteLayout()
         m.advance(at: 0, visible: true, reducedMotion: true)
         m.input("Ba", at: 0)
         _ = m.takeEffects()
@@ -210,7 +209,7 @@ import OneShotUI
             })
     }
     @Test func warmPreparingAndScrollingRetainsQueryAndMetricCachesAndConservesDelta() throws {
-        var m = model(), layout = UIAddressAutocompleteLayout()
+        var m = UIAddressAutocompleteFixtures.make(), layout = UIAddressAutocompleteLayout()
         m.advance(at: 0, visible: true, reducedMotion: true)
         m.input("Ba", at: 0)
         let body = Rect(0, 0, 300, 206), viewport = Rect(0, 0, 390, 120)
@@ -226,7 +225,7 @@ import OneShotUI
         #expect(m.scrollOffset == 0 && abs(-scrolled + top.remainder + 999) < 0.0001)
     }
     @Test func rowPresenceDoesNotRestartWhenFilterChangesLabelsAtSamePositions() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.advance(at: 0, visible: true, reducedMotion: false)
         m.input("Ba", at: 0)
         m.advance(at: 0.5, visible: true, reducedMotion: false)
@@ -236,7 +235,7 @@ import OneShotUI
         #expect(m.rowPresentation(1).opacity == 1 && m.rowPresentation(2).opacity == 0)
     }
     @Test func closingPresenceRetainsOldFiveOptionsAndDoesNotReopenOnPick() {
-        var m = model()
+        var m = UIAddressAutocompleteFixtures.make()
         m.advance(at: 0, visible: true, reducedMotion: false)
         m.input("Ba", at: 0)
         m.advance(at: 0.4, visible: true, reducedMotion: false)
@@ -247,7 +246,7 @@ import OneShotUI
     }
     @Test func drawingUsesGlassBackdropInlineHintsCorrectMapIconAndSuppressesOnlyNativeText() throws
     {
-        var m = model(), layout = UIAddressAutocompleteLayout()
+        var m = UIAddressAutocompleteFixtures.make(), layout = UIAddressAutocompleteLayout()
         m.advance(at: 0, visible: true, reducedMotion: true)
         m.input("Bahn", at: 0)
         layout.prepare(&m, in: Rect(20, 20, 300, 206), viewport: Rect(0, 0, 390, 500))

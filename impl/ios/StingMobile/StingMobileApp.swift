@@ -258,7 +258,7 @@ final class MobileWorkspaceController: UIViewController, UITextFieldDelegate,
     func pauseDiscovery() {
         dictation.stop()
         workspaceDiscovery.stop()
-        stopTrayAnimation()
+        floatingTray.stop()
         dropdown?.removeFromSuperview()
         dropdown = nil
     }
@@ -380,7 +380,7 @@ final class MobileWorkspaceController: UIViewController, UITextFieldDelegate,
             input.frame = cg(editor)
             trayMetal.setNeedsDisplay()
         } else {
-            stopTrayAnimation()
+            floatingTray.stop()
             floatingTray.isHidden = true
             if input.superview !== view {
                 view.addSubview(inputBackdrop)
@@ -487,7 +487,7 @@ final class MobileWorkspaceController: UIViewController, UITextFieldDelegate,
         menuAnchor = (source ?? metal).convert(cg(hit.rect), to: view)
         if hit.action == .nav && ["overview-tray", "overview-minimize"].contains(hit.value) {
             state.activate(hit)
-            settleTray(velocity: 0)
+            floatingTray.setDetent(state.trayDetent)
             return
         }
         switch hit.action {
@@ -515,7 +515,10 @@ final class MobileWorkspaceController: UIViewController, UITextFieldDelegate,
             if state.requiresLocalNetworkAccess {
                 openConnectionSettings()
             } else if state.isConnected {
-                showConnectionStatus()
+                presentDropdown(
+                    title: "Connection",
+                    detail: "\(host?.name ?? "Your Mac")\n\(host?.model ?? state.connectionDetail)",
+                    actions: [])
             } else {
                 showPairing()
             }
@@ -560,10 +563,8 @@ final class MobileWorkspaceController: UIViewController, UITextFieldDelegate,
         }
         redraw()
     }
-    private func stopTrayAnimation() { floatingTray.stop() }
-    private func settleTray(velocity: Double) { floatingTray.setDetent(state.trayDetent) }
     private func keyboardChanged(_ rect: CGRect) {
-        stopTrayAnimation()
+        floatingTray.stop()
         let local = view.convert(rect, from: nil)
         keyboardHeight = max(0, view.bounds.maxY - local.minY)
         redraw()
@@ -700,8 +701,8 @@ final class MobileWorkspaceController: UIViewController, UITextFieldDelegate,
                         update.requiresLocalNetworkAccess ? "ACCESS NEEDED" : "RECONNECTING"
                     self.state.connectionDetail = error
                 } else if let snapshot = update.snapshot {
-                    if self.snapshot.nodes.isEmpty {
-                        if let id = snapshot.localMachine?.id { self.state.expanded.insert(id) }
+                    if self.snapshot.nodes.isEmpty, let id = snapshot.localMachine?.id {
+                        self.state.expanded.insert(id)
                     }
                     self.snapshot = snapshot
                     self.host = update.host
@@ -761,12 +762,6 @@ final class MobileWorkspaceController: UIViewController, UITextFieldDelegate,
             surface.presentAnimated()
             UIAccessibility.post(notification: .screenChanged, argument: surface)
         } catch { showMessage(title: "Could not open menu", body: error.localizedDescription) }
-    }
-    private func showConnectionStatus() {
-        presentDropdown(
-            title: "Connection",
-            detail: "\(host?.name ?? "Your Mac")\n\(host?.model ?? state.connectionDetail)",
-            actions: [])
     }
     private func showPairing() {
         presentDropdown(

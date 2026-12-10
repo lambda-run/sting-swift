@@ -5,9 +5,6 @@ import OneShotUICatalogSupport
 import Testing
 
 struct AvatarUploadGalleryTests {
-    private func canonical(_ value: DisplayList) throws -> Data {
-        return try canonicalTestJSON(value)
-    }
     @Test func fixtureUsesExactRecipeAndPreparedKeyWithoutAnExportConsumer() throws {
         var state = UILibraryAvatarUploadState()
         let recipe = UILibraryAvatarUploadState.fixtureRecipe
@@ -24,7 +21,7 @@ struct AvatarUploadGalleryTests {
             second = DisplayList(width: 390, height: 900)
         state.draw(in: body, into: &first)
         state.draw(in: body, into: &second)
-        #expect(try canonical(first) == canonical(second))
+        #expect(try canonicalTestJSON(first) == canonicalTestJSON(second))
         #expect(
             first.hits.contains {
                 $0.value == "media.avatar.choose" && $0.accessibilityLabel == "Choose photo"

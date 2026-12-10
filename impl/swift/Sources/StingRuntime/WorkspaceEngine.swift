@@ -502,8 +502,16 @@ public actor WorkspaceEngine: WorkspaceClient {
             if let turns = node.modelTurns {
                 let last = turns.lastIndex { $0.role == role }
                 state.nodes[index].modelTurns = turns.enumerated().map { i, turn in
-                    ModelTurn(role: turn.role,
-                        content: turn.role == role ? (i == last ? text : "") : turn.content,
+                    let content: String
+                    if turn.role != role {
+                        content = turn.content
+                    } else if i == last {
+                        content = text
+                    } else {
+                        content = ""
+                    }
+                    return ModelTurn(
+                        role: turn.role, content: content,
                         toolCalls: turn.toolCalls, toolResults: turn.toolResults)
                 }
             }
@@ -2434,12 +2442,16 @@ private extension WorkspaceEngine {
                 $0.execution?.isSession == true && $0.execution?.targetID == target?.id
                     && shells[$0.id] != nil
             }
-        let existing =
-            forceNew
-            ? nil
-            : (previous.flatMap {
-                shells[$0] != nil && state.node($0)?.execution?.targetID == target?.id ? $0 : nil
-            } ?? direct?.id)
+        let existing: String?
+        if forceNew {
+            existing = nil
+        } else if let previous, shells[previous] != nil,
+            state.node(previous)?.execution?.targetID == target?.id
+        {
+            existing = previous
+        } else {
+            existing = direct?.id
+        }
         let sessionID: String, session: BashSession, isNew: Bool
         if let existing, let running = shells[existing] {
             sessionID = existing
@@ -2576,9 +2588,6 @@ private extension WorkspaceEngine {
         }
         await publish()
     }
-    func appendShellOutput(_ text: String, index: Int) {
-        appendShellOutput(Data(text.utf8), index: index)
-    }
     func appendShellOutput(_ chunk: Data, index: Int) {
         let id = state.nodes[index].id
         let notice = "[Earlier output trimmed to 256 KiB]\n"
@@ -2603,7 +2612,8 @@ private extension WorkspaceEngine {
         case .started(let commandID, let directory):
             if let command = state.nodes.firstIndex(where: { $0.id == commandID }) {
                 state.nodes[command].execution?.directory = directory
-                appendShellOutput("$ " + state.nodes[command].content.text + "\n", index: i)
+                appendShellOutput(
+                    Data(("$ " + state.nodes[command].content.text + "\n").utf8), index: i)
             }
         case .output(let commandID, let data):
             appendShellOutput(data, index: i)

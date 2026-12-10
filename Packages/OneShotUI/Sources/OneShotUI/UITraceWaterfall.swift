@@ -827,13 +827,16 @@ public struct UITraceWaterfall: Sendable {
                         max(bar.x, bar.x + bar.width - 10), bar.y, min(10, bar.width), bar.height)
                     list.commands.append(.rounded(end, 4, ink.opacity(0.25 * opacity)))
                 }
-                let detail =
-                    v.status == .failed
-                    ? "Failed · " + Self.seconds(span.duration)
-                    : Self.seconds(v.elapsed)
-                        + (span.cost > 0 ? " · " + Self.money(span.cost * v.fraction) : "")
-                        + (v.status == .cancelled ? " · Cancelled" : "")
-                        + (v.status == .complete && span.id == slowest ? " · Slowest" : "")
+                let detail: String
+                if v.status == .failed {
+                    detail = "Failed · " + Self.seconds(span.duration)
+                } else {
+                    var value = Self.seconds(v.elapsed)
+                    if span.cost > 0 { value += " · " + Self.money(span.cost * v.fraction) }
+                    if v.status == .cancelled { value += " · Cancelled" }
+                    if v.status == .complete, span.id == slowest { value += " · Slowest" }
+                    detail = value
+                }
                 list.text(
                     detail, bar.x + bar.width + 8, row.box.y + row.height / 2 - 7,
                     max(0, lane.x + lane.width - bar.x - bar.width - 12), size: 10,
