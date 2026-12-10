@@ -1,7 +1,5 @@
 name: Verify cleanup PR
 on:
-  push:
-    branches: ["verify/inline-cleanup-main"]
   pull_request:
     branches: ["refactor/inline-cleanup-main"]
 permissions:
@@ -25,5 +23,18 @@ jobs:
           swift --version
       - name: Release build
         run: swift build -c release --jobs 3
+      - name: Prepare the hosted user's test keychain and Trash
+        run: |
+          keychain="$RUNNER_TEMP/sting-tests.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+          mkdir -p "$HOME/.Trash"
+      - name: Build test targets
+        run: swift build --build-tests --jobs 3
       - name: Run all tests
-        run: swift test --jobs 3
+        timeout-minutes: 5
+        run: swift test --skip-build --no-parallel
