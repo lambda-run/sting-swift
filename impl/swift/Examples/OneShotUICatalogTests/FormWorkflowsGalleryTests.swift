@@ -54,9 +54,6 @@ import OneShotUICatalogSupport
                 nativeFormWorkflowInputs: nativeInputs, presentation: presentation)
         }
     }
-    private func encoded<T: Encodable>(_ value: T) throws -> Data {
-        return try canonicalTestJSON(value)
-    }
     private func fillRequired(_ state: inout UILibraryFormSubmissionState, at time: Double = 0) {
         let p = UILibraryFormSubmissionState.prefix
         state.textInput("Alex Lee", id: p + "name", at: time)
@@ -201,8 +198,8 @@ import OneShotUICatalogSupport
             _ = prepare(&state, index: index, width: 390, at: 1)
             let gpu = draw(state, width: 390, scroll: scroll, at: 1),
                 native = draw(state, width: 390, scroll: scroll, at: 1, nativeInputs: [id])
-            let gpuJSON = String(decoding: try encoded(gpu.commands), as: UTF8.self),
-                nativeJSON = String(decoding: try encoded(native.commands), as: UTF8.self)
+            let gpuJSON = String(decoding: try canonicalTestJSON(gpu.commands), as: UTF8.self),
+                nativeJSON = String(decoding: try canonicalTestJSON(native.commands), as: UTF8.self)
             #expect(gpuJSON.contains(needle) && !nativeJSON.contains(needle))
             #expect(native.hits.contains { $0.value == id && $0.accessibilityHidden == true })
             #expect(gpu.hits.contains { $0.value == id && $0.accessibilityHidden != true })
@@ -264,7 +261,7 @@ import OneShotUICatalogSupport
                 let a = draw(state, width: width, scroll: scroll),
                     b = draw(state, width: width, scroll: scroll),
                     metrics = state.formWorkflows.submission.metricRevision
-                let dataA = try encoded(a), dataB = try encoded(b)
+                let dataA = try canonicalTestJSON(a), dataB = try canonicalTestJSON(b)
                 if dataA != dataB {
                     // Failure-only fixture diagnostics retain the complete
                     // command and accessibility payload for an exact diff.

@@ -568,12 +568,10 @@ extension HeadlessCatalogRenderer {
                     state.layoutPorts.activate("layout.orgchart.node.vpe", at: now), "fold team")
                 record("activate", "fold VP Engineering")
             }
-            if frame == 30, pose == .fit || pose == .pan {
-                if state.layoutPorts.orgchart.model.showsFitControl {
-                    try require(
-                        state.layoutPorts.activate("layout.orgchart.fit", at: now), "actual size")
-                    record("activate", "fit / actual size")
-                }
+            if frame == 30, pose == .fit || pose == .pan, state.layoutPorts.orgchart.model.showsFitControl {
+                try require(
+                    state.layoutPorts.activate("layout.orgchart.fit", at: now), "actual size")
+                record("activate", "fit / actual size")
             }
             if pose == .pan, frame == 65, let body = state.layoutPorts.preparedBodies[144],
                 let g = state.layoutPorts.orgchart.layout(in: body)

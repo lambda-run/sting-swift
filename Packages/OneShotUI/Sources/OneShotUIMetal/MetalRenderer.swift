@@ -575,9 +575,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
             hasDrawingLayers = inspection.layerCount > 0
             if hasDrawingLayers {
                 guard
-                    let palette = UIDrawingLayer.paletteFingerprint(resolveInk: {
-                        self.resolved($0)
-                    })
+                    let palette = UIDrawingLayer.paletteFingerprint(resolveInk: resolveInk)
                 else {
                     drawingLayers.rejections += 1
                     return false
@@ -1104,16 +1102,13 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
         drawingLayers.textRasterizations += child.textRasterizationCount
         return rendered ? texture : nil
     }
-    private func resolved(_ ink: Ink) -> Ink {
-        resolveInk(ink)
-    }
     private func linearGradient(
         _ rect: Rect, from: UIChartVertex, to: UIChartVertex, stops: [UIGradientStop], clip: Rect,
         encoder: any MTLRenderCommandEncoder
     ) {
         let mesh = UILinearGradient.mesh(
             in: rect, from: from, to: to, stops: stops, clip: clip,
-            resolveInk: { self.resolved($0) })
+            resolveInk: resolveInk)
         guard !mesh.isEmpty,
             mesh.allSatisfy({ Float($0.position.x).isFinite && Float($0.position.y).isFinite })
         else { return }
@@ -1142,7 +1137,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
         encoder: any MTLRenderCommandEncoder
     ) {
         let mesh = UIBatchDrawing.vertices(
-            marks, ink: ink, clip: clip, resolveInk: { self.resolved($0) })
+            marks, ink: ink, clip: clip, resolveInk: resolveInk)
         guard !mesh.isEmpty, mesh.count <= Int.max / MemoryLayout<Vertex>.stride else { return }
         var vertices: [Vertex] = []
         vertices.reserveCapacity(mesh.count)
@@ -1181,7 +1176,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
         guard
             let geometry = UIRadialGradient.Geometry(
                 in: rect, from: from, fromRadius: fromRadius, to: to, toRadius: toRadius),
-            let values = UIRadialGradient.resolvedStops(stops, resolveInk: { self.resolved($0) }),
+            let values = UIRadialGradient.resolvedStops(stops, resolveInk: resolveInk),
             values.count <= Int(UInt32.max),
             values.count <= Int.max / MemoryLayout<RadialStop>.stride
         else { return }
@@ -1237,7 +1232,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
                 $0.isFinite && abs($0) <= Double(Float.greatestFiniteMagnitude)
             })
         else { return }
-        let color = resolved(ink),
+        let color = resolveInk(ink),
             c = SIMD4<Float>(
                 Float(color.r * color.a), Float(color.g * color.a), Float(color.b * color.a),
                 Float(color.a))
@@ -1260,7 +1255,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
                 $0.x.isFinite && $0.y.isFinite && abs($0.x) <= limit && abs($0.y) <= limit
             })
         else { return }
-        let color = resolved(ink)
+        let color = resolveInk(ink)
         let rgba = SIMD4<Float>(
             Float(color.r * color.a), Float(color.g * color.a), Float(color.b * color.a),
             Float(color.a))
@@ -1289,7 +1284,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
         else { return }
         let span = min(2 * Double.pi, end - start),
             steps = Int(max(2, min(512, ceil(span * max(rect.width, rect.height) / 2))))
-        let color = resolved(ink),
+        let color = resolveInk(ink),
             c = SIMD4<Float>(
                 Float(color.r * color.a), Float(color.g * color.a), Float(color.b * color.a),
                 Float(color.a))
@@ -1327,7 +1322,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
         let length = hypot(x2 - x1, y2 - y1)
         guard length > 0 else { return }
         let dx = -(y2 - y1) / length * width / 2, dy = (x2 - x1) / length * width / 2
-        let color = resolved(ink),
+        let color = resolveInk(ink),
             c = SIMD4<Float>(
                 Float(color.r * color.a), Float(color.g * color.a), Float(color.b * color.a),
                 Float(color.a))
@@ -1367,7 +1362,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
         rotation: Double = 0
     ) {
         guard r.width > 0, r.height > 0 else { return }
-        let ink = resolved(ink)
+        let ink = resolveInk(ink)
         let c = SIMD4<Float>(
             Float(ink.r * ink.a), Float(ink.g * ink.a), Float(ink.b * ink.a), Float(ink.a))
         let x = Float(r.x), y = Float(r.y), w = Float(r.width), h = Float(r.height)
@@ -1413,7 +1408,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
         rounded(rect, radius: radius, ink: ink, encoder: encoder, strokeWidth: width)
     }
     private func ellipse(_ r: Rect, ink: Ink, encoder: any MTLRenderCommandEncoder) {
-        let ink = resolved(ink)
+        let ink = resolveInk(ink)
         let c = SIMD4<Float>(
             Float(ink.r * ink.a), Float(ink.g * ink.a), Float(ink.b * ink.a), Float(ink.a))
         let center = SIMD2<Float>(Float(r.x + r.width / 2), Float(r.y + r.height / 2))
@@ -1455,7 +1450,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
             else { return nil }
             return (texture, ink)
         }
-        let color = resolved(ink)
+        let color = resolveInk(ink)
         let run = StyledTextRun(text, Ink(color.r, color.g, color.b, 1))
         guard
             let texture = textTexture(
@@ -1478,7 +1473,7 @@ public final class MetalRenderer: NSObject, MTKViewDelegate {
             Self.textureDimension(ceil(size * scale * 1.65)) != nil,
             maxWidth.map({ $0.isFinite && $0 > 0 }) ?? true
         else { return nil }
-        let colors = runs.map { resolved($0.ink) }
+        let colors = runs.map { resolveInk($0.ink) }
         let key =
             "\(size)|\(mono)|\(fontName ?? "")|\(tracking)|\(scale)|\(maxWidth ?? 0)|"
             + zip(runs, colors).map { run, ink in

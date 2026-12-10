@@ -160,7 +160,11 @@ public struct UIWorldMap: Sendable {
     public static func band(_ value: Double?, maxValue: Double) -> Double {
         guard let value, value.isFinite else { return 0 }
         let t = value / max(1, maxValue)
-        return t < 0.1 ? 0.12 : t < 0.25 ? 0.28 : t < 0.45 ? 0.46 : t < 0.7 ? 0.66 : 0.88
+        if t < 0.1 { return 0.12 }
+        if t < 0.25 { return 0.28 }
+        if t < 0.45 { return 0.46 }
+        if t < 0.7 { return 0.66 }
+        return 0.88
     }
     public var currentMetric: Metric { metrics.first { $0.key == metric } ?? .init("", "Value") }
     public var ranked: [Ranked] { prepared?.ranked ?? [] }

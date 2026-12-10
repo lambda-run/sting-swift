@@ -168,10 +168,11 @@ import Foundation
                         descent = row.map(\.descent).max() ?? 0
                     var x = 0.0
                     for (i, cell) in row.enumerated() {
-                        let offset =
-                            environment == "aligned"
-                            ? (i.isMultiple(of: 2) ? widths[i] - cell.width : 0)
-                            : (environment == "cases" ? 0 : (widths[i] - cell.width) / 2)
+                        let offset: Double = switch environment {
+                        case "aligned": i.isMultiple(of: 2) ? widths[i] - cell.width : 0
+                        case "cases": 0
+                        default: (widths[i] - cell.width) / 2
+                        }
                         result.place(cell, x: x + offset, y: top + ascent)
                         x += widths[i] + size * 0.9
                     }
@@ -188,8 +189,11 @@ import Foundation
                 result.ascent = top / 2
                 result.descent = top / 2
                 if ["cases", "bmatrix", "pmatrix"].contains(environment) {
-                    let leftText =
-                        environment == "cases" ? "{" : (environment == "bmatrix" ? "[" : "(")
+                    let leftText = switch environment {
+                    case "cases": "{"
+                    case "bmatrix": "["
+                    default: "("
+                    }
                     let base = layout(.text(leftText), size: size)
                     let delimiterSize = size * max(size, top) / max(1, base.ascent + base.descent)
                     let left = layout(.text(leftText), size: delimiterSize)

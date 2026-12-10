@@ -34,11 +34,8 @@ import OneShotUICatalogSupport
             "Native batch-six checks passed: real ghost editor/IME/Tab/hint/focus/visibility, suggested rewrite/review/accept/reject/Undo/reset cancellation, all tag views/width/lanes/selection/journal/delete/Undo and scoped reflow."
         )
     }
-    private static func frame(_ c: UILibraryWindow) -> DisplayList {
-        GalleryCheckSupport.frame(c)
-    }
     private static func hit(_ id: String, _ c: UILibraryWindow, line: Int = #line) -> HitRegion {
-        guard let h = frame(c).hits.first(where: { $0.value == id || $0.keyboardID == id }) else {
+        guard let h = GalleryCheckSupport.frame(c).hits.first(where: { $0.value == id || $0.keyboardID == id }) else {
             preconditionFailure("Missing batch-six target \(id), line \(line)")
         }
         return h
@@ -60,14 +57,14 @@ import OneShotUICatalogSupport
         }
     }
     private static func jump(_ index: Int, _ c: UILibraryWindow) {
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         let target = c.withGalleryLayout {
             UILibrary.navigationScrollTarget(
                 index, width: c.surface.bounds.width, height: c.surface.bounds.height)
         }
         c.scroll(-100_000)
         c.scroll(target)
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
     }
     private static func key(_ code: UInt16, _ c: UILibraryWindow, flags: NSEvent.ModifierFlags = [])
         -> NSEvent
@@ -90,7 +87,7 @@ import OneShotUICatalogSupport
         let r = hit(id, c).rect, p = CGPoint(x: r.x + r.width / 2, y: r.y + r.height / 2)
         c.surface.mouseDown(with: mouse(.leftMouseDown, p, c))
         c.surface.mouseUp(with: mouse(.leftMouseUp, p, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
     }
     private static func ghost(_ c: UILibraryWindow) async throws {
         jump(110, c)
@@ -102,13 +99,13 @@ import OneShotUICatalogSupport
         func replace(_ text: String) {
             editor.insertText(
                 text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
-            _ = frame(c)
+            _ = GalleryCheckSupport.frame(c)
         }
         replace("Thanks")
         precondition(c.ghostTextPlayback.completion == "Thanks for the quick turnaround!")
         editor.breakUndoCoalescing()
         editor.keyDown(with: key(48, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.ghostTextPlayback.value == "Thanks for the quick turnaround!"
                 && field.stringValue == c.ghostTextPlayback.value)
@@ -117,12 +114,12 @@ import OneShotUICatalogSupport
                 && editor.selectedRange().location == editor.string.utf16.count,
             "Accepting Tab must preserve native focus and place the caret at the end")
         try await wait {
-            _ = frame(c)
+            _ = GalleryCheckSupport.frame(c)
             return !c.ghostTextPlayback.isAnimating
         }
         precondition(editor.undoManager?.canUndo == true)
         editor.undoManager?.undo()
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.ghostTextPlayback.value == "Thanks",
             "Completion acceptance must remain one native undoable edit")
@@ -137,15 +134,15 @@ import OneShotUICatalogSupport
             replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
         field.delegate?.controlTextDidChange?(
             Notification(name: NSControl.textDidChangeNotification, object: field))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             editor.hasMarkedText() && c.ghostTextPlayback.isComposing
                 && !c.ghostTextPlayback.suggestionAvailable)
         precondition(
-            !frame(c).hits.contains { $0.value == "ghost.text.accept" },
+            !GalleryCheckSupport.frame(c).hits.contains { $0.value == "ghost.text.accept" },
             "An input method draft must not offer completion")
         editor.insertText("Thanks", replacementRange: NSRange(location: NSNotFound, length: 0))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(!editor.hasMarkedText() && c.ghostTextPlayback.suggestionAvailable)
         jump(0, c)
         precondition(field.isHidden && field.currentEditor() == nil)
@@ -159,10 +156,10 @@ import OneShotUICatalogSupport
         }
         resumed.insertText(
             "No match", replacementRange: NSRange(location: 0, length: resumed.string.utf16.count))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(!c.ghostTextPlayback.suggestionAvailable)
         resumed.keyDown(with: key(48, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             field.currentEditor() == nil,
             "Tab without a suggestion must continue native focus navigation")
@@ -176,7 +173,7 @@ import OneShotUICatalogSupport
         precondition(c.suggestedEditPlayback.phase == .rewriting)
         jump(0, c)
         try await wait {
-            _ = frame(c)
+            _ = GalleryCheckSupport.frame(c)
             return c.suggestedEditPlayback.phase == .review
         }
         precondition(
@@ -193,7 +190,7 @@ import OneShotUICatalogSupport
         click("suggested.edit.accept", c)
         precondition(c.suggestedEditPlayback.phase == .applied)
         try await wait {
-            _ = frame(c)
+            _ = GalleryCheckSupport.frame(c)
             return !c.suggestedEditPlayback.isAnimating
         }
         click("suggested.edit.undo", c)
@@ -203,7 +200,7 @@ import OneShotUICatalogSupport
         click("suggested.edit.request", c)
         click("reset", c)
         try await Task.sleep(for: .milliseconds(950))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.suggestedEditPlayback.phase == .idle && c.suggestedEditPlayback.after == nil,
             "A late rewrite completion must not overwrite Reset")
@@ -213,7 +210,7 @@ import OneShotUICatalogSupport
         let width = c.surface.bounds.width
         func settled() async throws {
             try await wait {
-                _ = frame(c)
+                _ = GalleryCheckSupport.frame(c)
                 return !c.tagsOverTimePlayback.isAnimating
             }
         }
@@ -228,10 +225,10 @@ import OneShotUICatalogSupport
                 && slider.slider?.step == 1)
         c.handle(slider)
         c.surface.keyDown(with: key(115, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.tagsOverTimePlayback.widthPercent == 35)
         c.surface.keyDown(with: key(119, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.tagsOverTimePlayback.widthPercent == 100)
         let before = c.withGalleryLayout { UILibrary.card(111, width: width).y }
         click("charts.tags.lanes", c)
@@ -250,16 +247,16 @@ import OneShotUICatalogSupport
         // only journal rows; the source day remains immutable.
         c.handle(hit("charts.tags.series", c))
         c.surface.keyDown(with: key(124, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.tagsOverTimePlayback.crosshair == 0,
             "The first series arrow must inspect the first sample")
         c.surface.keyDown(with: key(119, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.tagsOverTimePlayback.crosshair == 510)
         c.handle(hit("charts.tags.journal", c))
         c.surface.keyDown(with: key(119, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.tagsOverTimePlayback.active == c.tagsOverTimePlayback.journalTags.last?.id)
         click("charts.tags.day.light", c)
         try await settled()
@@ -270,14 +267,14 @@ import OneShotUICatalogSupport
             "Switching from a long journal must clamp its offset so the shorter day is never blank")
         c.handle(hit("charts.tags.journal", c))
         c.surface.keyDown(with: key(115, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         let id = c.tagsOverTimePlayback.journalTags.first!.id
         let journal = hit("charts.tags.journal", c).rect
         let wheelPoint = c.surface.convert(
             CGPoint(x: journal.x + journal.width / 2, y: journal.y + journal.height / 2), to: nil)
         func wheel(_ delta: Double = 40) {
             c.surface.scrollWheel(with: BatchSixWheel(c.window!, point: wheelPoint, delta: delta))
-            _ = frame(c)
+            _ = GalleryCheckSupport.frame(c)
         }
         wheel()
         precondition(
@@ -293,27 +290,27 @@ import OneShotUICatalogSupport
                 && abs(hit("charts.tags.journal", c).rect.y - (beforeCrossing - 60)) < 0.5,
             "A wheel event crossing the journal boundary must transfer its unused60px to the page")
         c.handle(HitRegion(Rect(0, 0, 1, 1), .choose, "charts.tags.tag." + id))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.tagsOverTimePlayback.picked == id)
         c.handle(HitRegion(Rect(0, 0, 1, 1), .choose, "charts.tags.delete." + id))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.tagsOverTimePlayback.removed.contains(id)
                 && !c.tagsOverTimePlayback.journalTags.contains { $0.id == id })
         c.handle(HitRegion(Rect(0, 0, 1, 1), .choose, "charts.tags.undo"))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(!c.tagsOverTimePlayback.removed.contains(id))
         c.handle(HitRegion(Rect(0, 0, 1, 1), .choose, "charts.tags.view.auto"))
         try await settled()
         click("charts.tags.view.auto", c)
         c.surface.keyDown(with: key(124, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.tagsOverTimePlayback.view == .pins)
         // Jump while the preceding card is still changing height. The target
         // must follow its current document position instead of a stale offset.
         c.handle(HitRegion(Rect(0, 0, 1, 1), .choose, "library.nav.item.c111"))
         try await wait {
-            let list = frame(c)
+            let list = GalleryCheckSupport.frame(c)
             guard let actual = list.hits.first(where: { $0.value == "suggested.edit.request" })
             else { return false }
             return c.withGalleryLayout {
@@ -329,7 +326,7 @@ import OneShotUICatalogSupport
         }
         let anchored = hit("suggested.edit.request", c).rect.y
         c.scroll(20)
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             abs(hit("suggested.edit.request", c).rect.y - (anchored - 20)) < 0.5,
             "Manual scrolling must release the animated navigation target")
@@ -339,7 +336,7 @@ import OneShotUICatalogSupport
         let card = c.withGalleryLayout { UILibrary.card(109, width: c.surface.bounds.width) }
         precondition(card.width > 0 && card.height.isFinite)
         jump(0, c)
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             !c.tagsOverTimePlayback.isAnimating && c.tagsOverTimePlayback.nextDeadline == nil)
     }

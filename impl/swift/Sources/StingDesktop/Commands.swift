@@ -22,9 +22,12 @@ struct AppAction: Identifiable {
         }
     }
     var shortcut: String {
-        let label =
-            NamedKey(rawValue: key) == .plus
-            ? "+" : (NamedKey(rawValue: key) == .backspace ? "⌫" : key.uppercased())
+        let label: String
+        switch NamedKey(rawValue: key) {
+        case .plus: label = "+"
+        case .backspace: label = "⌫"
+        default: label = key.uppercased()
+        }
         return (modifiers.contains(.control) ? "⌃" : "") + (modifiers.contains(.option) ? "⌥" : "")
             + (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "")
             + label

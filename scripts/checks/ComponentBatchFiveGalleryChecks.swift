@@ -17,11 +17,8 @@ import OneShotUICatalogSupport
             "Native batch-five checks passed: month/year drilldown/constraints/focus, magnetic pointer/Option/keyboard/AX/range/cancellation, signature strokes/undo/clear/validation/transparent PNG/resize/wheel."
         )
     }
-    private static func frame(_ c: UILibraryWindow) -> DisplayList {
-        GalleryCheckSupport.frame(c)
-    }
     private static func hit(_ id: String, _ c: UILibraryWindow, line: Int = #line) -> HitRegion {
-        guard let hit = frame(c).hits.first(where: { $0.value == id || $0.keyboardID == id }) else {
+        guard let hit = GalleryCheckSupport.frame(c).hits.first(where: { $0.value == id || $0.keyboardID == id }) else {
             preconditionFailure("Missing batch-five target \(id), line \(line)")
         }
         return hit
@@ -45,7 +42,7 @@ import OneShotUICatalogSupport
         c.scroll(
             UILibrary.navigationScrollTarget(
                 index, width: c.surface.bounds.width, height: c.surface.bounds.height))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
     }
     private static func key(_ code: UInt16, window: NSWindow, flags: NSEvent.ModifierFlags = [])
         -> NSEvent
@@ -66,11 +63,11 @@ import OneShotUICatalogSupport
         let r = hit(id, c).rect, p = CGPoint(x: r.x + r.width / 2, y: r.y + r.height / 2)
         c.surface.mouseDown(with: mouse(.leftMouseDown, p, c))
         c.surface.mouseUp(with: mouse(.leftMouseUp, p, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
     }
     private static func monthYear(_ c: UILibraryWindow) async throws {
         jump(106, c)
-        precondition(!frame(c).hits.contains { $0.value == "month.year.disabled" })
+        precondition(!GalleryCheckSupport.frame(c).hits.contains { $0.value == "month.year.disabled" })
         func open(_ id: String) async throws -> MonthYearPickerWindow {
             click(id, c)
             try await wait {
@@ -148,13 +145,13 @@ import OneShotUICatalogSupport
         }
         var p = point(99)
         surface.mouseDown(with: mouse(.leftMouseDown, p, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.magnetSliderPlayback.volume.value == 100 && c.magnetSliderPlayback.volume.isDragging)
         precondition(c.magnetSliderPlayback.volume.lastSnap?.value == 100)
         p = point(99)
         surface.mouseDragged(with: mouse(.leftMouseDragged, p, c, flags: [.option]))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.magnetSliderPlayback.volume.value == 99
                 && c.magnetSliderPlayback.volume.lastSnap == nil,
@@ -162,13 +159,13 @@ import OneShotUICatalogSupport
         surface.mouseUp(with: mouse(.leftMouseUp, p, c))
         precondition(!c.magnetSliderPlayback.volume.isDragging)
         surface.keyDown(with: key(115, window: c.window!))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.magnetSliderPlayback.volume.value == 0)
         surface.keyDown(with: key(116, window: c.window!))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.magnetSliderPlayback.volume.value == 25)
         surface.keyDown(with: key(124, window: c.window!, flags: [.command]))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.magnetSliderPlayback.volume.value == 40)
         surface.draw()
         let volumeRect = hit("slider:magnet.slider.volume", c).rect
@@ -192,11 +189,11 @@ import OneShotUICatalogSupport
             c.magnetSliderPlayback.pull == .inside
                 && hit("magnet.slider.pull.inside", c).accessibilityChecked == true)
         surface.keyDown(with: key(124, window: c.window!))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.magnetSliderPlayback.pull == .edges)
         p = point(709, "price")
         surface.mouseDown(with: mouse(.leftMouseDown, p, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.magnetSliderPlayback.price.dragging == .upper,
             "A track click must choose the nearest endpoint")
@@ -204,20 +201,20 @@ import OneShotUICatalogSupport
         let lower = hit("slider:magnet.slider.price.lower", c)
         c.handle(lower)
         surface.keyDown(with: key(119, window: c.window!))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         let price = c.magnetSliderPlayback.price
         precondition(price.upper.value - price.lower.value >= 50)
         p = point(100)
         surface.mouseDown(with: mouse(.leftMouseDown, p, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.magnetSliderPlayback.volume.isDragging)
         c.scroll(12)
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             !c.magnetSliderPlayback.volume.isDragging,
             "Outer scrolling must cancel magnetic capture")
         jump(0, c)
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             !c.magnetSliderPlayback.isAnimating && c.magnetSliderPlayback.nextDeadline == nil)
     }
@@ -226,7 +223,7 @@ import OneShotUICatalogSupport
         click("signature.pad.confirm", c)
         precondition(c.signaturePadPlayback.rejectionAt != nil && c.signaturePNGData == nil)
         try await wait {
-            _ = frame(c)
+            _ = GalleryCheckSupport.frame(c)
             return !c.signaturePadPlayback.isAnimating(
                 at: ProcessInfo.processInfo.systemUptime,
                 reducedMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
@@ -241,13 +238,13 @@ import OneShotUICatalogSupport
                 c.surface.mouseDragged(with: mouse(.leftMouseDragged, point, c))
             }
             c.surface.mouseUp(with: mouse(.leftMouseUp, CGPoint(x: start.x + 112, y: start.y), c))
-            _ = frame(c)
+            _ = GalleryCheckSupport.frame(c)
         }
         stroke(70)
         stroke(110)
         precondition(c.signaturePadPlayback.strokeCount == 2 && !c.signaturePadPlayback.isDrawing)
         c.surface.keyDown(with: key(48, window: c.window!))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             c.focusedControl == "signature.pad.undo",
             "Tab after drawing must enter the signature toolbar")
@@ -269,17 +266,17 @@ import OneShotUICatalogSupport
         precondition(c.signaturePadPlayback.strokeCount == 2 && !c.signaturePadPlayback.confirmed)
         let r = pad(), p = CGPoint(x: r.x + 50, y: r.y + 50)
         c.surface.mouseDown(with: mouse(.leftMouseDown, p, c))
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(c.signaturePadPlayback.isDrawing)
         c.scroll(12)
-        _ = frame(c)
+        _ = GalleryCheckSupport.frame(c)
         precondition(
             !c.signaturePadPlayback.isDrawing,
             "Page wheel scrolling must cancel a pressed drawing pointer")
         click("signature.pad.clear", c)
         precondition(c.signaturePadPlayback.strokeCount == 0 && !c.signaturePadPlayback.confirmed)
         precondition(
-            !frame(c).hits.contains {
+            !GalleryCheckSupport.frame(c).hits.contains {
                 $0.value == "signature.pad.undo" || $0.value == "signature.pad.clear"
             })
         stroke(70)

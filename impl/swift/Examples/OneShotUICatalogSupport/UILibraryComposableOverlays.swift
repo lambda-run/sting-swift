@@ -574,10 +574,8 @@ public struct UILibraryComposableOverlaysState: Sendable {
         case "details": result = details.key(key, focused: focused, shift: shift, at: time)
         case "rename":
             if focused == Self.id + ".rename.name", key == "Enter" { return false }
-            if key == "Enter" || key == " " {
-                if let focused, focused != Self.id + ".rename.name" {
-                    return activate(focused, at: time)
-                }
+            if key == "Enter" || key == " ", let focused, focused != Self.id + ".rename.name" {
+                return activate(focused, at: time)
             }
             result = rename.key(key, focused: focused, shift: shift, at: time)
         default:

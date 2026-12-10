@@ -48,7 +48,6 @@ extension MetalWorkspaceView {
     func paneDividers() -> [PaneDivider] {
         canvas.panes.dividers(in: workspaceRect())
     }
-    func performPaneAction(_ action: CommandID) { paneAction(action) }
     func paneAction(_ action: CommandID) {
         if action == .bufferCommand {
             showBufferCommand()

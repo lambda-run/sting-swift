@@ -8,9 +8,12 @@ public extension UIAICanvas {
         public let narrow: Bool
     }
     static func measuredHeight(width: Double, viewportWidth: Double? = nil) -> Double {
-        width.isFinite && width > 0
-            && (viewportWidth == nil || viewportWidth!.isFinite && viewportWidth! >= 0)
-            ? ((viewportWidth ?? width) < 768 ? 780 : 480) : 0
+        guard width.isFinite, width > 0, validViewportWidth(viewportWidth) else { return 0 }
+        return (viewportWidth ?? width) < 768 ? 780 : 480
+    }
+    private static func validViewportWidth(_ width: Double?) -> Bool {
+        guard let width else { return true }
+        return width.isFinite && width >= 0
     }
     var lineHeight: Double { coarse ? 32 : 19.8 }
     mutating func prepare(
@@ -19,7 +22,7 @@ public extension UIAICanvas {
         randomSample: () -> Double = { 0.5 }
     ) {
         guard accepts(time), Self.valid(bounds), Self.valid(viewport),
-            viewportWidth == nil || viewportWidth!.isFinite && viewportWidth! >= 0
+            Self.validViewportWidth(viewportWidth)
         else { return }
         prefix = id
         lastViewport = viewport

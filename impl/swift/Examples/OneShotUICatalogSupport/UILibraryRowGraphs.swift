@@ -855,10 +855,9 @@ public struct UILibraryRowGraphsState: Sendable {
             return handled
         case .chat:
             guard var chat else { return false }
-            let mapped = Self.chatKey(key)
             var handled = false
             let incoming = chat.editGraph(
-                { handled = $0.key(mapped, shift: shift, modifiers: modifiers) }, at: lastTime)
+                { handled = $0.key(Self.mapKey(key), shift: shift, modifiers: modifiers) }, at: lastTime)
             self.chat = chat
             for effect in incoming {
                 if case .focusRow(let id) = effect {
@@ -870,7 +869,7 @@ public struct UILibraryRowGraphsState: Sendable {
             var handled = false
             let incoming =
                 ast?.editGraph {
-                    handled = $0.key(Self.astKey(key), shift: shift, modifiers: modifiers)
+                    handled = $0.key(Self.mapKey(key), shift: shift, modifiers: modifiers)
                 } ?? []
             for effect in incoming {
                 if case .focusRow(let id) = effect {
@@ -879,9 +878,9 @@ public struct UILibraryRowGraphsState: Sendable {
             }
             return handled
         case .agent:
-            return agent?.key(Self.agentKey(key), shift: shift, modifiers: modifiers) ?? false
+            return agent?.key(Self.mapKey(key), shift: shift, modifiers: modifiers) ?? false
         case .deps:
-            return dependencies?.key(Self.dependencyKey(key), shift: shift, modifiers: modifiers)
+            return dependencies?.key(Self.mapKey(key), shift: shift, modifiers: modifiers)
                 ?? false
         }
     }
@@ -896,17 +895,6 @@ public struct UILibraryRowGraphsState: Sendable {
         drainGit()
         return handled
     }
-    private static func chatKey(_ k: UILaneGraph<UIGitCommit>.Key)
-        -> UILaneGraph<UIChatBranchNode>.Key
-    { mapKey(k) }
-    private static func astKey(_ k: UILaneGraph<UIGitCommit>.Key) -> UILaneGraph<UIAstLaneNode>.Key
-    { mapKey(k) }
-    private static func agentKey(_ k: UILaneGraph<UIGitCommit>.Key)
-        -> UILaneGraph<UIAgentLaneStep>.Key
-    { mapKey(k) }
-    private static func dependencyKey(_ k: UILaneGraph<UIGitCommit>.Key)
-        -> UILaneGraph<UIDependencyLanePackage>.Key
-    { mapKey(k) }
     private static func mapKey<N: UILaneNode>(_ k: UILaneGraph<UIGitCommit>.Key)
         -> UILaneGraph<N>.Key
     {

@@ -51,7 +51,7 @@ public struct ResourceInspectorContent: Sendable {
         location = key.path
         locationLines =
             key.path.map {
-                MarkdownLayout.chunks($0, width: max(1, key.width - 32), size: 12, mono: false)
+                TextTypography.chunks($0, width: max(1, key.width - 32), size: 12, mono: false)
             } ?? []
         height =
             Double(rows.count) * 38 + (location == nil ? 0 : 44 + Double(locationLines.count) * 20)

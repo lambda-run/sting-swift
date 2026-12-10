@@ -866,7 +866,7 @@ final class WorkspaceStore {
                 (window.contentView as? MetalWorkspaceView)
                     ?? ((window.contentView as? GlassHost)?.content as? MetalWorkspaceView)
             }.first
-            if let workspace { workspace.performPaneAction(action) }
+            if let workspace { workspace.paneAction(action) }
             else if let onPaneAction { onPaneAction(action) }
             else if action == .split || action == .splitDown { secondaryID = secondaryID == nil ? selectedID : nil }
             return

@@ -1,5 +1,14 @@
 import Foundation
 
+extension NodeContent {
+    var removalPath: String? {
+        switch self {
+        case .artifact(let path), .textFile(let path, _), .project(let path), .directory(let path): path
+        default: nil
+        }
+    }
+}
+
 /// One deletion plan is used for the confirmation and the runtime mutation.
 /// Selected descendants are covered by their selected ancestor, never counted twice.
 public struct RemovalSelection: Sendable {
@@ -42,14 +51,7 @@ public struct RemovalSelection: Sendable {
     {
         var paths = Set<String>()
         for node in roots {
-            let path: String
-            switch node.content {
-            case .artifact(let value), .textFile(let value, _), .project(let value),
-                .directory(let value):
-                path = value
-            default:
-                continue
-            }
+            guard let path = node.content.removalPath else { continue }
             guard node.remoteFileSource == nil else {
                 throw WorkspaceError.remoteTrashUnavailable
             }

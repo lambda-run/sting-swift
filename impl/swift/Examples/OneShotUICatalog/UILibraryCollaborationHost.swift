@@ -510,11 +510,11 @@ import OneShotUICatalogSupport
             !floatingContains(point, in: state)
         {
             let local = UILivePresence.Point(point.x - canvas.x, point.y - canvas.y)
-            if !presencePointerInside || state.presence.model.mine != local {
-                if state.presence.pointer(.init(point.x, point.y), in: body, at: now) {
-                    presencePointerInside = true
-                    changed = true
-                }
+            if !presencePointerInside || state.presence.model.mine != local,
+                state.presence.pointer(.init(point.x, point.y), in: body, at: now)
+            {
+                presencePointerInside = true
+                changed = true
             }
         } else {
             // The hidden rendered cursor may fade for 150ms; the pointer leave

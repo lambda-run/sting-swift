@@ -2455,13 +2455,16 @@ import OneShotUI
                 UIOneTimeCodeField.draw(
                     code, in: Rect(404, 104, 480, 48), verified: verified,
                     invalid: code.complete && !verified, offsets: offsets, into: &list)
+                let feedback: (message: String, tone: UIControls.Tone)
+                if verified {
+                    feedback = ("Verified", .success)
+                } else if code.complete {
+                    feedback = ("That code didn’t match. Try 123456.", .danger)
+                } else {
+                    feedback = ("Enter the 6-digit demo code.", .information)
+                }
                 UIControls.inlineFeedback(
-                    verified
-                        ? "Verified"
-                        : (code.complete
-                            ? "That code didn’t match. Try 123456."
-                            : "Enter the 6-digit demo code."),
-                    tone: verified ? .success : (code.complete ? .danger : .information),
+                    feedback.message, tone: feedback.tone,
                     in: Rect(404, 174, 480, 48), into: &list)
                 list.text("Time picker", 404, 284, 480, size: 16)
                 UIControls.select(
@@ -2553,8 +2556,18 @@ import OneShotUI
             for index in 0..<96 {
                 let time = Double(index) / 24
                 var state = UILibraryState()
-                state.quantity = time < 0.4 ? 3 : (time < 0.65 ? 6 : (time < 1.5 ? 4 : 8))
-                state.rating = time < 0.9 ? 0 : (time < 1.2 ? 4 : (time < 2.4 ? 2 : 5))
+                state.quantity = switch time {
+                case ..<0.4: 3
+                case ..<0.65: 6
+                case ..<1.5: 4
+                default: 8
+                }
+                state.rating = switch time {
+                case ..<0.9: 0
+                case ..<1.2: 4
+                case ..<2.4: 2
+                default: 5
+                }
                 motion.beginFrame(at: time, reducedMotion: reduced)
                 let p = UILibraryPresentation(
                     state: state, at: time, motion: &motion, reduceMotion: reduced)
@@ -2608,15 +2621,22 @@ import OneShotUI
             state.emailUpdates = time < 0.3 || time >= 0.65
             state.weeklyDigest = time >= 1 && time < 3
             state.billingYearly = time >= 1.25 && time < 2.5
-            state.selectedView = time < 0.35 ? 0 : (time < 0.8 ? 1 : (time < 0.95 ? 2 : 0))
+            state.selectedView = switch time {
+            case 0.35..<0.8: 1
+            case 0.8..<0.95: 2
+            default: 0
+            }
             state.saving = time >= 0.25 && time < 1.0
             state.saved = time >= 1.0 && time < 3.25
             state.running = time >= 1.35 && time < 2.65
             state.complete = time >= 2.65 && time < 3.25
             state.runProgress = time < 1.35 || time >= 3.25 ? 0 : min(1, (time - 1.35) / 1.3)
             state.recovered = time >= 2.65 && time < 3.25
-            let pressed =
-                time >= 0.2 && time < 0.35 ? "save" : (time >= 1.25 && time < 1.4 ? "run" : nil)
+            let pressed: String? = switch time {
+            case 0.2..<0.35: "save"
+            case 1.25..<1.4: "run"
+            default: nil
+            }
             let hovered = time < 1.1 ? "save" : "run"
             motion.beginFrame(at: time)
             let presentation = UILibraryPresentation(
@@ -2652,7 +2672,7 @@ import OneShotUI
             let gif = try loopingGIF(at: path, frames: count)
             for index in 0..<count {
                 let time = Double(index) / 24
-                let state = time < 1.1 ? 0 : (time < 2.65 ? 1 : 0)
+                let state = (1.1..<2.65).contains(time) ? 1 : 0
                 let updated =
                     (time >= 0.3 && time < 0.55) || (time >= 1.5 && time < 2.2) || time >= 2.9
                 var frame = DisplayList(width: width, height: height)
@@ -2759,12 +2779,18 @@ import OneShotUI
         var motion = ControlMotion(), intermediate = 0
         for frame in 0..<96 {
             let time = Double(frame) / 24
-            let selected =
-                time < 0.35 ? 0 : (time < 0.58 ? 1 : (time < 1.1 ? 0 : (time < 2.5 ? 2 : 1)))
-            let nav: QuickView =
-                time < 0.5
-                ? .all
-                : (time < 0.85 ? .running : (time < 1.3 ? .local : (time < 2.5 ? .files : .chats)))
+            let selected: Int = switch time {
+            case ..<0.35, 0.58..<1.1: 0
+            case 1.1..<2.5: 2
+            default: 1
+            }
+            let nav: QuickView = switch time {
+            case ..<0.5: .all
+            case ..<0.85: .running
+            case ..<1.3: .local
+            case ..<2.5: .files
+            default: .chats
+            }
             motion.beginFrame(at: time)
             let target = Double(selected) * 114
             let position = motion.value(target, for: "tabs", style: .gentle)

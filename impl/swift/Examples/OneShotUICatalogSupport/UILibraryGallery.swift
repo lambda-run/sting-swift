@@ -822,13 +822,6 @@ extension UILibrary {
         return max(
             0, (contentWidth(width) - inset * 2 - Double(count - 1) * cardGap) / Double(count) - 40)
     }
-    private static func tagsGalleryHeight(width: Double) -> Double {
-        galleryTagsHeight ?? batchSixMeasurements.tagHeight(width)
-    }
-    private static func suggestedGalleryHeight(width: Double) -> Double {
-        batchSixMeasurements.suggestedHeight(width)
-    }
-
     struct GalleryRenderContext {
         let geometry: GalleryGeometry
         let state: UILibraryState
@@ -877,7 +870,7 @@ extension UILibrary {
             case .motion: motionPlaygroundCardHeight(width: width)
             case .carousel: carouselCardHeight(width: width)
             case .tags: key.tags ?? batchSixMeasurements.tagHeight(width)
-            case .suggested: suggestedGalleryHeight(width: width)
+            case .suggested: batchSixMeasurements.suggestedHeight(width)
             case .upgrade: key.upgrade ?? batchSixMeasurements.upgradeHeight(width)
             case .timeline: timelineViewsCardHeight(width: width)
             }

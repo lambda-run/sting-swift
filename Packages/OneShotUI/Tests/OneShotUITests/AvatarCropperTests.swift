@@ -15,9 +15,6 @@ struct AvatarCropperTests {
         _ = model.takeEffects()
         return model
     }
-    private func canonical<T: Encodable>(_ value: T) throws -> Data {
-        return try canonicalTestJSON(value)
-    }
     private struct Snapshot: Encodable {
         let image: String?, width, height: Int, zoom: Double, offset, visibleOffset: UIChartVertex,
             error: String?, time: Double, imageGeneration, cropGeneration, revision: UInt64,
@@ -28,7 +25,7 @@ struct AvatarCropperTests {
     private func snapshot(_ m: UIAvatarCropper) throws -> Data {
         var drawing = DrawingList<ControlAction>(width: 1000, height: 1000)
         m.draw(into: &drawing)
-        return try canonical(
+        return try canonicalTestJSON(
             Snapshot(
                 image: m.imageKey, width: m.naturalWidth, height: m.naturalHeight, zoom: m.zoom,
                 offset: m.offset, visibleOffset: m.visibleOffset, error: m.errorMessage,
@@ -308,7 +305,7 @@ struct AvatarCropperTests {
             })
         var second = DrawingList<ControlAction>(width: 1000, height: 1000)
         m.draw(id: "avatar", into: &second)
-        #expect(try canonical(list) == canonical(second))
+        #expect(try canonicalTestJSON(list) == canonicalTestJSON(second))
         let fine = m.measure(width: 300), coarse = m.measure(width: 300, coarse: true)
         #expect(!g.stacked && fine == 325 && coarse == 339)
     }

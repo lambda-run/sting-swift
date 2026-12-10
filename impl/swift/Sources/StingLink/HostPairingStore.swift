@@ -17,21 +17,15 @@ public protocol HostPairingStateStorage: Sendable {
     func remove() throws
 }
 
-private struct HostPairingKeychain: HostPairingStateStorage {
-    let record: PairingKeychainRecord<HostPairingState>
-    func load() throws -> HostPairingState? { try record.load() }
-    func save(_ state: HostPairingState) throws { try record.save(state) }
-    func remove() throws { try record.remove() }
-}
+extension PairingKeychainRecord: HostPairingStateStorage where Value == HostPairingState {}
 
 /// A workspace keeps its identity and key across launches. Explicit pause is
 /// persisted separately from revocation; quitting never changes this record.
 public actor HostPairingStore {
     private let storage: any HostPairingStateStorage
     public init(workspaceID: String) {
-        storage = HostPairingKeychain(
-            record: PairingKeychainRecord(
-                service: "run.lambda.sting.host-pairing", account: workspaceID))
+        storage = PairingKeychainRecord<HostPairingState>(
+            service: "run.lambda.sting.host-pairing", account: workspaceID)
     }
     public init(storage: any HostPairingStateStorage) { self.storage = storage }
     public func savedState() throws -> HostPairingState? { try storage.load() }

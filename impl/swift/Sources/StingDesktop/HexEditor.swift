@@ -17,10 +17,10 @@ final class HexEditor {
         }
     }
     var status: UIEditorStatus {
-        isSaving
-            ? .saving
-            : (error.map(UIEditorStatus.failure)
-                ?? (isDirty ? .modified : (saved ? .saved : .clean)))
+        if isSaving { return .saving }
+        if let error { return .failure(error) }
+        if isDirty { return .modified }
+        return saved ? .saved : .clean
     }
     var paneID: String
     private var selectedOffset = 0

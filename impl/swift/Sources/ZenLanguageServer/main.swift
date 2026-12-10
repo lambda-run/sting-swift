@@ -28,10 +28,10 @@ private func send(_ value: Object) throws {
         guard let doc = readDocument(target), let range = doc.definition(ref.name) else { return nil }
         return ["uri": target.absoluteString, "range": doc.location(range)]
     }
-    if let range = document.definition(ref.name, at: ref.offset) {
-        if range.location != ref.offset && !NSLocationInRange(ref.offset, range) {
-            return ["uri": file.absoluteString, "range": document.location(range)]
-        }
+    if let range = document.definition(ref.name, at: ref.offset),
+        range.location != ref.offset && !NSLocationInRange(ref.offset, range)
+    {
+        return ["uri": file.absoluteString, "range": document.location(range)]
     }
     let ext = file.pathExtension
     let pairedExtensions = ext == "zh" ? ["z", "zen"] : ["zh"]

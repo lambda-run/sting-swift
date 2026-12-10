@@ -325,9 +325,10 @@ private actor SuspendedImageReads {
         try await Task.sleep(for: .milliseconds(20))
         let offscreen = await reads.count()
         precondition(offscreen == 0, "Clipped images must not start decoder work")
-        _ = frame()
+        let loadingFrame = frame()
         try await Task.sleep(for: .milliseconds(20))
-        precondition(controller.perform(HitRegion(Rect(0, 0, 1, 1), .imageRetry, good.path)))
+        let retry = HitRegion(Rect(0, 0, 1, 1), .imageRetry, good.path)
+        precondition(controller.perform(retry, in: loadingFrame))
         try await Task.sleep(for: .milliseconds(20))
         let attempts = await reads.count()
         precondition(attempts == 2)
@@ -341,8 +342,9 @@ private actor SuspendedImageReads {
                 return false
             }
         }
-        precondition(!frame().hits.contains { $0.value.contains("Stale failure") })
-        _ = controller.perform(HitRegion(Rect(0, 0, 1, 1), .imageRetry, good.path))
+        let readyFrame = frame()
+        precondition(!readyFrame.hits.contains { $0.value.contains("Stale failure") })
+        _ = controller.perform(retry, in: readyFrame)
         try await Task.sleep(for: .milliseconds(20))
         controller.close()
         await reads.release(3, .ready(decoded))

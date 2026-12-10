@@ -114,7 +114,7 @@ public struct SourcePreviewLayout: Sendable {
                     }
                 naturalWidth = max(naturalWidth, Double(text.length) * Self.asciiAdvance)
             } else {
-                chunks = MarkdownLayout.chunks(line.text, width: available, size: 12, mono: true)
+                chunks = TextTypography.chunks(line.text, width: available, size: 12, mono: true)
                 if chunks.count == 1 {
                     let text = CTLineCreateWithAttributedString(
                         TextTypography.attributed(runs, size: 12, mono: true))

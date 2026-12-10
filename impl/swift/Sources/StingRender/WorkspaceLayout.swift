@@ -912,7 +912,6 @@ public struct WorkspaceLayout: Sendable {
     private static func bytes(_ n: Int64?) -> String {
         n.map { MetricFormatting.bytes(Double($0)) } ?? "—"
     }
-    private static func rate(_ value: Double) -> String { MetricFormatting.rate(value) }
     private static func value(_ column: MetricColumn, node: ResourceNode, metrics: Metrics)
         -> String
     {
@@ -928,8 +927,10 @@ public struct WorkspaceLayout: Sendable {
         case .processes:
             return metrics.processCount.map { MetricFormatting.count($0) + " procs" } ?? "—"
         case .ports: return metrics.portCount.map { MetricFormatting.count($0) + " ports" } ?? "—"
-        case .download: return metrics.receiveBytesPerSecond.map { "↓ " + Self.rate($0) } ?? "—"
-        case .upload: return metrics.sendBytesPerSecond.map { "↑ " + Self.rate($0) } ?? "—"
+        case .download:
+            return metrics.receiveBytesPerSecond.map { "↓ " + MetricFormatting.rate($0) } ?? "—"
+        case .upload:
+            return metrics.sendBytesPerSecond.map { "↑ " + MetricFormatting.rate($0) } ?? "—"
         case .cpuUser:
             return metrics.cpuUserPercent.map { MetricFormatting.decimal($0) + "% user" } ?? "—"
         case .cpuSystem:

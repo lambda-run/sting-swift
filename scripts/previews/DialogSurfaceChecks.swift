@@ -5,9 +5,6 @@ import StingProtocol
 import StingRender
 
 @MainActor enum DialogSurfaceChecks {
-    private static func frame(_ controller: SurfaceWindowController) -> DisplayList {
-        PreviewSurfaces.frame(controller)
-    }
     private static func text(_ list: DisplayList) -> String {
         list.commands.compactMap { command -> String? in
             switch command {
@@ -42,7 +39,7 @@ import StingRender
         }
         defer { prompt.close() }
         prompt.didClose = { events.append("close") }
-        _ = frame(prompt)
+        _ = PreviewSurfaces.frame(prompt)
         let field = prompt.surface.subviews.compactMap { $0 as? NSTextField }.first!
         prompt.window?.makeFirstResponder(field)
         precondition(field.currentEditor() != nil)
@@ -58,8 +55,8 @@ import StingRender
             prompt.control(
                 field, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))
             ))
-        precondition(values.isEmpty && !frame(prompt).hits.contains { $0.action == .apply })
-        precondition(text(frame(prompt)).contains("Enter some text"))
+        precondition(values.isEmpty && !PreviewSurfaces.frame(prompt).hits.contains { $0.action == .apply })
+        precondition(text(PreviewSurfaces.frame(prompt)).contains("Enter some text"))
         try PreviewSurfaces.export(
             prompt, name: "dialog-rename-invalid-light", theme: .light, device: device,
             output: output)
@@ -142,7 +139,7 @@ import StingRender
             removalWindow, name: "dialog-remote-removal-light", theme: .light, device: device,
             output: output)
         precondition(
-            frame(removalWindow).hits.contains {
+            PreviewSurfaces.frame(removalWindow).hits.contains {
                 $0.action == .feedbackStatus
                     && $0.value.contains("Remote files and SSH configuration are kept")
             })
@@ -154,21 +151,21 @@ import StingRender
             title: "Long review", message: message,
             choices: ["Choose Folder…", "Open Settings", "Keep Editing"])
         defer { long.close() }
-        let first = frame(long)
+        let first = PreviewSurfaces.frame(long)
         precondition(!text(first).contains("Last review marker"))
         long.scroll(1_000_000)
-        let bottom = frame(long)
+        let bottom = PreviewSurfaces.frame(long)
         precondition(text(bottom).contains("Last review marker"))
         precondition(
             first.hits.filter { $0.action == .choice }.map(\.rect)
                 == bottom.hits.filter { $0.action == .choice }.map(\.rect))
         long.scroll(1_000_000)
         precondition(
-            text(frame(long)) == text(bottom), "Scrolling must stop at the final content row")
+            text(PreviewSurfaces.frame(long)) == text(bottom), "Scrolling must stop at the final content row")
         try PreviewSurfaces.export(
             long, name: "dialog-long-bottom-light", theme: .light, device: device, output: output)
         key(115, "", in: long)
-        precondition(!text(frame(long)).contains("Last review marker"))
+        precondition(!text(PreviewSurfaces.frame(long)).contains("Last review marker"))
         let review = try NoticeWindow(
             title: "Review tool arguments",
             message: (0..<60).map {
@@ -177,7 +174,7 @@ import StingRender
             confirmationKeys: ConfirmationKeys(affirmative: 0, negative: 1), preformatted: true)
         defer { review.close() }
         review.scroll(1_000_000)
-        precondition(text(frame(review)).contains("input-59"))
+        precondition(text(PreviewSurfaces.frame(review)).contains("input-59"))
         try PreviewSurfaces.export(
             review, name: "dialog-code-review-light", theme: .light, device: device, output: output)
         if let store { try await approvalOwner(store: store) }

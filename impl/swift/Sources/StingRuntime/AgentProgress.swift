@@ -198,7 +198,14 @@ struct AgentRunBudget {
         lastReviewAt = progress.actions
         let decision: AgentProgressReview
         do {
-            let trigger = roundLimitReached ? "round budget" : (callLimitReached ? "tool call budget" : "repeated sequence")
+            let trigger: String
+            if roundLimitReached {
+                trigger = "round budget"
+            } else if callLimitReached {
+                trigger = "tool call budget"
+            } else {
+                trigger = "repeated sequence"
+            }
             let input = try progress.reviewInput(
                 goal: goal, trigger: trigger, modelRounds: rounds, proposed: proposed ?? [])
             decision = try await AgentProgressReview.evaluate(input, model: model)

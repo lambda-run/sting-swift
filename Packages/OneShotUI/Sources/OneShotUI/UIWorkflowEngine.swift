@@ -525,16 +525,20 @@ public enum UIWorkflowDiagram {
                     .centerText(Rect(r.x, r.y - 32, r.width, 12), "retry", 9, .muted, false))
             }
         }
-        let status =
-            engine.paused
-            ? "Paused."
-            : engine.isRunning
-                ? "Running."
-                : !engine.waiting.isEmpty
-                    ? "Waiting for approval."
-                    : engine.activeCount > 0
-                        ? "Waiting for station capacity."
-                        : !engine.queue.isEmpty ? "Queued." : "Idle."
+        let status: String
+        if engine.paused {
+            status = "Paused."
+        } else if engine.isRunning {
+            status = "Running."
+        } else if !engine.waiting.isEmpty {
+            status = "Waiting for approval."
+        } else if engine.activeCount > 0 {
+            status = "Waiting for station capacity."
+        } else if !engine.queue.isEmpty {
+            status = "Queued."
+        } else {
+            status = "Idle."
+        }
         let inspection =
             selectedJob.flatMap { engine.summary(jobID: $0) }.map { " Selected: " + $0 + "." } ?? ""
         let summary =

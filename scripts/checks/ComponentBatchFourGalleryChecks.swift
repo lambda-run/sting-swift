@@ -39,14 +39,11 @@ import OneShotUICatalogSupport
             "Native batch-four checks passed: linked sources/expansion/nearest scroll, motion controls/debounce/copy/finite reduced motion, carousel arrows/dots/keys/snap/page wheel."
         )
     }
-    private static func frame(_ controller: UILibraryWindow) -> DisplayList {
-        GalleryCheckSupport.frame(controller)
-    }
     private static func hit(_ id: String, _ controller: UILibraryWindow, line: Int = #line)
         -> HitRegion
     {
         guard
-            let region = frame(controller).hits.first(where: {
+            let region = GalleryCheckSupport.frame(controller).hits.first(where: {
                 $0.value == id || $0.keyboardID == id
             })
         else {
@@ -79,7 +76,7 @@ import OneShotUICatalogSupport
             UILibrary.navigationScrollTarget(
                 index, width: controller.surface.bounds.width,
                 height: controller.surface.bounds.height))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
     }
     private static func key(_ code: UInt16, _ controller: UILibraryWindow) -> NSEvent {
         NativeCheckSupport.key(code, windowNumber: controller.window!.windowNumber)
@@ -105,20 +102,20 @@ import OneShotUICatalogSupport
             point = CGPoint(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2)
         positionPointer(point, controller)
         controller.surface.mouseMoved(with: mouse(.mouseMoved, point, controller))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
     }
     private static func leave(_ controller: UILibraryWindow) {
         positionPointer(CGPoint(x: -20, y: -20), controller)
         controller.surface.mouseExited(
             with: mouse(.mouseMoved, CGPoint(x: -20, y: -20), controller))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
     }
     private static func click(_ id: String, _ controller: UILibraryWindow) {
         let rect = hit(id, controller).rect,
             point = CGPoint(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2)
         controller.surface.mouseDown(with: mouse(.leftMouseDown, point, controller))
         controller.surface.mouseUp(with: mouse(.leftMouseUp, point, controller))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
     }
 
     private static func sources(_ controller: UILibraryWindow) async throws {
@@ -127,7 +124,7 @@ import OneShotUICatalogSupport
         leave(controller)
         func target(_ suffix: String) -> HitRegion { hit("sources.panel." + suffix, controller) }
         func linked(_ index: Int) -> Bool {
-            let list = frame(controller), citation = target("citation.\(index)").rect,
+            let list = GalleryCheckSupport.frame(controller), citation = target("citation.\(index)").rect,
                 card = target("card.\(index)").rect
             return list.commands.contains {
                 if case .rounded(let rect, _, let ink) = $0 {
@@ -153,7 +150,7 @@ import OneShotUICatalogSupport
         leave(controller)
         click("sources.panel.citation.0", controller)
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.sourcesPanelPlayback.isAnimating
         }
         precondition(target("card.0").accessibilityExpanded == true)
@@ -162,22 +159,22 @@ import OneShotUICatalogSupport
             target("card.0").accessibilityExpanded == true,
             "A repeated citation activation must force open, never toggle closed")
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.sourcesPanelPlayback.isAnimating
         }
         controller.surface.keyDown(with: key(48, controller))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         precondition(
             controller.sourcesPanelPlayback.highlightedIndex == 1
                 && controller.sourcesPanelPlayback.pinnedIndex == 0)
         controller.scroll(20)
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         precondition(
             controller.sourcesPanelPlayback.activeIndex == 1,
             "Scrolling with the pointer elsewhere must retain the keyboard-focused source pair")
         click("sources.panel.card.1", controller)
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.sourcesPanelPlayback.isAnimating
         }
         precondition(
@@ -195,13 +192,13 @@ import OneShotUICatalogSupport
         // The click already toggles the card, so close with Space and reopen with Enter.
         controller.surface.keyDown(with: key(49, controller))
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.sourcesPanelPlayback.isAnimating
         }
         precondition(target("card.1").accessibilityExpanded == false)
         controller.surface.keyDown(with: key(36, controller))
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.sourcesPanelPlayback.isAnimating
         }
         precondition(target("card.1").accessibilityExpanded == true)
@@ -215,13 +212,13 @@ import OneShotUICatalogSupport
         let scroll = max(0, anchor.bounds.y - (controller.surface.bounds.height - 48))
         controller.scroll(-100_000)
         controller.scroll(scroll)
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         precondition(
             geometry.cards[2].bounds.y - scroll > controller.surface.bounds.height,
             "The narrow fixture must put source3 below its visible citation")
         click("sources.panel.citation.2", controller)
         try await wait {
-            let list = frame(controller)
+            let list = GalleryCheckSupport.frame(controller)
             return !controller.sourcesPanelPlayback.isAnimating
                 && list.hits.contains {
                     $0.value == "sources.panel.card.2" && $0.accessibilityExpanded == true
@@ -248,19 +245,19 @@ import OneShotUICatalogSupport
         let partialScroll = stage.y + stage.height * 0.8 - (UILibrary.contentTop - 8)
         controller.scroll(-100_000)
         controller.scroll(partialScroll)
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         precondition(
             controller.motionPlaygroundPlayback.isVisible,
             "After its 40% entry threshold, Motion must stay live with only 20% of the stage visible"
         )
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             let m = controller.motionPlaygroundPlayback
             return m.replayCount > 0 && m.nextDeadline == nil && !m.isAnimating
         }
         jump(104, controller)
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             let m = controller.motionPlaygroundPlayback
             return m.hasBeenSeen && m.nextDeadline == nil && !m.isAnimating
         }
@@ -268,7 +265,7 @@ import OneShotUICatalogSupport
         for code in [UInt16(123), 124, 125, 126] {
             let previous = controller.motionPlaygroundPlayback.type
             controller.surface.keyDown(with: key(code, controller))
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             precondition(
                 controller.motionPlaygroundPlayback.type != previous,
                 "Every arrow direction must wrap between the two transition modes")
@@ -279,14 +276,14 @@ import OneShotUICatalogSupport
         precondition(target("type.ease").accessibilityChecked == true)
         precondition(target("type.ease").accessibilityChecked == true)
         precondition(
-            !frame(controller).hits.contains { $0.keyboardID == "slider:motion.playground.bounce" },
+            !GalleryCheckSupport.frame(controller).hits.contains { $0.keyboardID == "slider:motion.playground.bounce" },
             "Ease disables the bounce control")
         click("motion.playground.preset.2", controller)
         precondition(
             target("type.ease").accessibilityChecked == true
                 && target("preset.2").accessibilityChecked == true)
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.motionPlaygroundPlayback.isAnimating
                 && controller.motionPlaygroundPlayback.nextDeadline == nil
         }
@@ -317,7 +314,7 @@ import OneShotUICatalogSupport
         try await wait { hit("slider:motion.playground.duration", controller).slider?.value == 1.5 }
         click("motion.playground.preset.0", controller)
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.motionPlaygroundPlayback.isAnimating
                 && controller.motionPlaygroundPlayback.nextDeadline == nil
         }
@@ -332,11 +329,11 @@ import OneShotUICatalogSupport
                 && controller.motionPlaygroundPlayback.nextDeadline != nil,
             "Rapid slider changes must debounce one replay")
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return controller.motionPlaygroundPlayback.replayCount == count + 1
         }
         try await wait {
-            _ = frame(controller)
+            _ = GalleryCheckSupport.frame(controller)
             return !controller.motionPlaygroundPlayback.isAnimating
         }
         let replayCount = controller.motionPlaygroundPlayback.replayCount
@@ -378,7 +375,7 @@ import OneShotUICatalogSupport
         let surface = controller.surface
         func settled(_ index: Int) async throws {
             try await wait {
-                _ = frame(controller)
+                _ = GalleryCheckSupport.frame(controller)
                 let model = controller.carouselPlayback
                 return model.selectedIndex == index && model.nextDeadline == nil
                     && !model.isAnimating(
@@ -435,7 +432,7 @@ import OneShotUICatalogSupport
         let before = hit("media.carousel.track", controller).rect.y
         surface.scrollWheel(
             with: BatchFourWheel(controller.window!, surface.convert(point, to: nil)))
-        _ = frame(controller)
+        _ = GalleryCheckSupport.frame(controller)
         precondition(
             abs(hit("media.carousel.track", controller).rect.y - (before - 40)) < 0.01,
             "Dominant vertical wheel input with horizontal noise must still scroll the page")

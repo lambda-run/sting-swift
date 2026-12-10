@@ -116,6 +116,10 @@ public struct AgentTubeGraph: Sendable {
     public func station(_ id: String) -> TubeStation? { stations.first { $0.id == id } }
     public func message(_ id: String) -> TubeMessage? { messages.first { $0.id == id } }
 
+    private static func workstream(for roles: [AgentTask.Role]) -> Int {
+        roles.contains(.reviewer) ? 2 : (roles.contains(.builder) ? 1 : 0)
+    }
+
     public static func projectTasks(_ snapshot: WorkspaceSnapshot, index: WorkspaceIndex,
                                     includeWorkspaceActivity: Bool = false)
         -> [String: Self]
@@ -251,8 +255,7 @@ public struct AgentTubeGraph: Sendable {
                             roles.append(role)
                         }
                     }
-                    message.workstream =
-                        roles.contains(.reviewer) ? 2 : (roles.contains(.builder) ? 1 : 0)
+                    message.workstream = workstream(for: roles)
                 }
                 buckets[workspace, default: []].append(message)
             }
@@ -267,8 +270,8 @@ public struct AgentTubeGraph: Sendable {
                 status: status, waitingForApproval: false, preview: String((entry.detail ?? entry.text).prefix(140)))
             if entry.status.isTerminal { message.mailboxEndedAt = entry.updatedAt }
             if let team = taskID.flatMap({ index.node($0)?.task }) {
-                let roles = [team.agents[record.destination.resourceID], team.agents[record.source.resourceID]]
-                message.workstream = roles.contains(.reviewer) ? 2 : (roles.contains(.builder) ? 1 : 0)
+                let roles: [AgentTask.Role] = [team.agents[record.destination.resourceID], team.agents[record.source.resourceID]].compactMap { $0 }
+                message.workstream = workstream(for: roles)
             }
             buckets[workspace, default: []].append(message)
         }
