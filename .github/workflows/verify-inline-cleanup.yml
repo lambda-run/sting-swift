@@ -13,10 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f154ce2a9cab4351749be339787bd7c1f4684cdb
+          ref: a6a0156da30247b384e6e2af14fe3d641034035e
           persist-credentials: false
       - name: Verify PR source
-        run: test "$(git rev-parse HEAD)" = "f154ce2a9cab4351749be339787bd7c1f4684cdb"
+        run: test "$(git rev-parse HEAD)" = "a6a0156da30247b384e6e2af14fe3d641034035e"
       - name: Release build
         run: swift build -c release --jobs 3
       - name: Run all tests
