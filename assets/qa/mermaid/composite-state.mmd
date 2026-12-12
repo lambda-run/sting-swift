@@ -1,0 +1,17 @@
+stateDiagram-v2
+    [*] --> Online
+    state Online {
+        [*] --> Ready
+        Ready --> Validating: Submit
+        state Validating {
+            [*] --> Check
+            state Decision <<choice>>
+            Check --> Decision
+            Decision --> Accepted: valid
+            Decision --> Rejected: invalid
+        }
+        Validating --> Ready: Reset
+    }
+    Online --> Offline: Disconnect
+    Offline --> Online: Reconnect
+    Offline --> [*]

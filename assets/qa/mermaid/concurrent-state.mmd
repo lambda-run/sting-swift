@@ -1,0 +1,17 @@
+stateDiagram-v2
+    [*] --> Active
+    state Active {
+        [*] --> Waiting
+        Waiting --> Sending: packet ready
+        Sending --> Waiting: sent
+        --
+        [*] --> Listening
+        Listening --> Receiving: packet received
+        Receiving --> Listening: handled
+    }
+    Active --> Stopped: Stop
+    note right of Stopped
+        Both regions have stopped.
+        It is safe to close the connection.
+    end note
+    Stopped --> [*]

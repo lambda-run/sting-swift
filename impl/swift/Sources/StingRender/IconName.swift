@@ -1,34 +1,8 @@
 import StingProtocol
+import OneShotUI
 
-/// Semantic icons; the macOS adapter alone resolves system symbol names.
-public enum IconName:String,Codable,CaseIterable,Sendable {
-    case workspace
-    case project
-    case machine
-    case folder
-    case agent
-    case conversation
-    case message
-    case process
-    case artifact
-    case note
-    case send
-    case stop
-    case add
-    case close
-    case chevronDown
-    case chevronRight
-    case chart
-    case shield
-    case hand
-    case check
-    case microphone
-    case search
-    case settings
-    case bell
-    case refresh
-
-    public init(kind:NodeKind) {
+public extension IconName {
+    init(kind: NodeKind) {
         switch kind {
         case .workspace: self = .workspace
         case .project: self = .project

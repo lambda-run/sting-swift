@@ -1,0 +1,60 @@
+{
+  "repository": "FluidInference/nemotron-3-diarization-coreml",
+  "revision": "25a90f97f254428d4b30374b76af9c74fdee8327",
+  "files": [
+    {
+      "type": "file",
+      "oid": "38da5a752e26d2ff4bd0f1a1b655092b774ca1a5",
+      "size": 2048,
+      "lfs": {
+        "oid": "d4417b3c0eabdf7c47032fac2b5b5a7ee83d819a6ddda8fd8eaf74e2b5cc4ac7",
+        "size": 2048,
+        "pointerSize": 129
+      },
+      "xetHash": "f0edd994ff7bdbc3f1577b480733c132cbe58febe12eddeda68b0bda6bbce1a2",
+      "path": "learnable_sil_emb.bin"
+    },
+    {
+      "type": "file",
+      "oid": "25f973c59bd7d4a6fd673a5358bd90e79d9ee3ef",
+      "size": 243,
+      "lfs": {
+        "oid": "7932ba85d07f09ba8feff996e1278f376a9139e31141d2827021f1c225e590ae",
+        "size": 243,
+        "pointerSize": 128
+      },
+      "xetHash": "4417622a36867bad6c10369c5f0c3a59098f9949150756b50390e29cade57f32",
+      "path": "monolithic/v2/Nemotron3Diarizer_fast32.mlmodelc/analytics/coremldata.bin"
+    },
+    {
+      "type": "file",
+      "oid": "68eed7f53a840fff7cbf1bc53e2dc24574f972bb",
+      "size": 755,
+      "lfs": {
+        "oid": "fbc2d4dc25147427269e4774a5b8e3dd6b613e8c8458d74c7462a1a377dbae75",
+        "size": 755,
+        "pointerSize": 128
+      },
+      "xetHash": "c762cde656686075cb7774e22571c8faf6ac5b41d910888cdb58c90f2de2e85b",
+      "path": "monolithic/v2/Nemotron3Diarizer_fast32.mlmodelc/coremldata.bin"
+    },
+    {
+      "type": "file",
+      "oid": "265b5a9f4928a0aa312ef2c73272fa6c5ecebb80",
+      "size": 501830,
+      "path": "monolithic/v2/Nemotron3Diarizer_fast32.mlmodelc/model.mil"
+    },
+    {
+      "type": "file",
+      "oid": "e3e1df4a436fa459ede9824f0036794e1ce495c2",
+      "size": 198566016,
+      "lfs": {
+        "oid": "7353d8e7a5d29a8d15edf86dbf40bed4e82b7b8f456f302d5cdcbf850ed25358",
+        "size": 198566016,
+        "pointerSize": 134
+      },
+      "xetHash": "41d305845a4b4300d4409c2545d36d9dddcb14fecc971c838d986eec666320f9",
+      "path": "monolithic/v2/Nemotron3Diarizer_fast32.mlmodelc/weights/weight.bin"
+    }
+  ]
+}

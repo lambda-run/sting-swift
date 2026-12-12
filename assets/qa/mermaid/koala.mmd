@@ -1,0 +1,9 @@
+flowchart TD
+    Wake([Wake up]) --> Hungry{Hungry?}
+    Hungry -->|Yes| Eat[Eat eucalyptus]
+    Hungry -->|No| Nap[Take a nap]
+    Eat --> Nap
+    Nap --> Wake
+    classDef activity fill:#153e3a,stroke:#56d6c4,color:#e9fffa
+    class Wake,Eat,Nap activity
+    style Hungry fill:#263349,stroke:#8ab4ff,color:#ffffff

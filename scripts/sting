@@ -1,0 +1,25 @@
+#!/bin/zsh -f
+set -eu
+
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+    print 'Usage: sting [--] [file-or-folder ...]'
+    exit 0
+fi
+if [[ ${1:-} == -- ]]; then shift; fi
+
+app="${0:A:h:h}/dist/Sting.app"
+if [[ ! -x "$app/Contents/MacOS/Sting" ]]; then
+    print -ru2 -- "sting: build Sting.app with make release first"
+    exit 1
+fi
+
+paths=()
+for target in "$@"; do
+    if [[ -z "$target" || ( ! -f "$target" && ! -d "$target" ) ]]; then
+        print -ru2 -- "sting: no such file or folder: $target"
+        exit 1
+    fi
+    paths+=("${target:P}")
+done
+
+exec /usr/bin/open -a "$app" "${paths[@]}"

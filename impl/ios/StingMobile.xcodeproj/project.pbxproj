@@ -1,0 +1,49 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+ A001 = {isa = PBXBuildFile; fileRef = A011; };
+ A002 = {isa = PBXBuildFile; fileRef = A012; };
+ A003 = {isa = PBXBuildFile; fileRef = A013; };
+ A004 = {isa = PBXBuildFile; fileRef = A014; };
+ A005 = {isa = PBXBuildFile; productRef = A050; };
+ A009 = {isa = PBXBuildFile; productRef = A054; };
+ A010 = {isa = PBXBuildFile; productRef = A056; };
+ A0C1 = {isa = PBXBuildFile; fileRef = A0C2; };
+ A0C2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StingMobile/MobileWorkspaceErrors.swift; sourceTree = "<group>"; };
+ A0B1 = {isa = PBXBuildFile; fileRef = A0B2; };
+ A0B2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StingMobile/MobileDictation.swift; sourceTree = "<group>"; };
+ A008 = {isa = PBXBuildFile; fileRef = A016; };
+ A007 = {isa = PBXBuildFile; productRef = A053; };
+ A006 = {isa = PBXBuildFile; productRef = A051; };
+ A011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StingMobile/StingMobileApp.swift; sourceTree = "<group>"; };
+ A012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../swift/Sources/StingAppKit/MetalBackend.swift; sourceTree = "<group>"; };
+ A013 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = StingMobile/Assets.xcassets; sourceTree = "<group>"; };
+ A014 = {isa = PBXFileReference; lastKnownFileType = image.png; path = ../../assets/brand/sting-mark-white.png; sourceTree = "<group>"; };
+ A016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StingMobile/ShortCodePairingController.swift; sourceTree = "<group>"; };
+ A015 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StingMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+ A020 = {isa = PBXGroup; children = (A011,A0C2,A0B2,A016,A012,A013,A014,A021); sourceTree = "<group>"; };
+ A021 = {isa = PBXGroup; children = (A015); name = Products; sourceTree = "<group>"; };
+ A030 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A001,A002,A008,A0B1,A0C1); runOnlyForDeploymentPostprocessing = 0; };
+ A031 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A003,A004); runOnlyForDeploymentPostprocessing = 0; };
+ A032 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A005,A006,A007,A009,A010); runOnlyForDeploymentPostprocessing = 0; };
+ A040 = {isa = PBXNativeTarget; buildConfigurationList = A061; buildPhases = (A030,A032,A031); buildRules = (); dependencies = (); name = StingMobile; packageProductDependencies = (A050,A051,A053,A054,A056); productName = StingMobile; productReference = A015; productType = "com.apple.product-type.application"; };
+ A050 = {isa = XCSwiftPackageProductDependency; package = A052; productName = StingRender; };
+ A051 = {isa = XCSwiftPackageProductDependency; package = A052; productName = StingProtocol; };
+ A053 = {isa = XCSwiftPackageProductDependency; package = A052; productName = StingLink; };
+ A054 = {isa = XCSwiftPackageProductDependency; package = A055; productName = OneShotUIMetal; };
+ A056 = {isa = XCSwiftPackageProductDependency; package = A055; productName = OneShotUIUIKit; };
+ A055 = {isa = XCLocalSwiftPackageReference; relativePath = ../../Packages/oneshot-ui-swift; };
+ A052 = {isa = XCLocalSwiftPackageReference; relativePath = ../..; };
+ A060 = {isa = XCConfigurationList; buildConfigurations = (A070,A071); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+ A061 = {isa = XCConfigurationList; buildConfigurations = (A072,A073); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+ A070 = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; SDKROOT = iphoneos; SWIFT_VERSION = 6.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; }; name = Debug; };
+ A071 = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; SDKROOT = iphoneos; SWIFT_VERSION = 6.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; }; name = Release; };
+ A072 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = StingMobile/Info.plist; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_CFBundleDisplayName = "Sting"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = app.sting.mobile.preview; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; }; name = Debug; };
+ A073 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = StingMobile/Info.plist; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_CFBundleDisplayName = "Sting"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = app.sting.mobile.preview; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+ A080 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 2600; }; buildConfigurationList = A060; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en,Base); mainGroup = A020; packageReferences = (A052,A055); productRefGroup = A021; projectDirPath = ""; projectRoot = ""; targets = (A040); };
+ };
+ rootObject = A080;
+}

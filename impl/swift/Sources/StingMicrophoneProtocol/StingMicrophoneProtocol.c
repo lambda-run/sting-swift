@@ -1,0 +1,1 @@
+#include "StingMicrophoneProtocol.h"

@@ -1,0 +1,8 @@
+flowchart LR
+    Start(((Start))) --> Validate{{Validate}}
+    Validate <--> Worker[[Worker]]
+    Worker -.-> Cache[(Cache)]
+    Cache o--o Input[/Input/]
+    Input ==>|complete| Done([Done])
+    Done --x Start
+    linkStyle 0 stroke:#60a5fa,stroke-width:2px

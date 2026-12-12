@@ -1,91 +1,202 @@
 import Foundation
 import Testing
 import StingProtocol
-import StingRender
 import StingProviders
+import StingRender
+import StingRuntime
 
 struct WorkspaceInteractionTests {
-    @Test func notebookClipsHugeCommandBeforeBuildingSelectionGeometry() {
-        let root=ResourceNode(id:"chat",title:"Chat",content:.conversation)
-        var command=ResourceNode(id:"command",parentID:root.id,title:"large output",content:.process(command:"generate"))
-        command.output=(0..<50_000).map { "row \($0)" }.joined(separator:"\n")
-        let snapshot=WorkspaceSnapshot(nodes:[root,command])
-        let notebook=Notebook(root:root,snapshot:snapshot)
-        var list=DisplayList(width:600,height:120)
-        notebook.draw(snapshot:snapshot,in:Rect(0,0,600,120),scroll:500_000,into:&list)
-        let documents=list.textDocuments
-        #expect(documents.count==1)
-        #expect(documents[0].lines.count<=7)
-        #expect(documents[0].lines.first?.text=="row 24999")
-        #expect(documents[0].text.hasSuffix("row 49999"))
-        let start=documents[0].lines[0].start
-        #expect((documents[0].text as NSString).substring(from:start).hasPrefix("row 24999"))
-    }
-    @Test func longSourceLineKeepsCopyTextButBoundsVisibleWork() {
-        let text=String(repeating:"x",count:1_000_000)
-        var list=DisplayList(width:300,height:100)
-        SourceTextRenderer().draw(layout:SourceTextLayout(text),path:nil,in:Rect(0,0,300,100),into:&list)
-        #expect(list.textDocuments[0].text==text)
-        #expect(list.textDocuments[0].lines[0].text.count<60)
-    }
-    @Test func resizeOnlyChangesTheNearestMatchingDividerAndClamps() throws {
-        let tree=PaneTree.split(.horizontal,0.6,.split(.vertical,0.5,.leaf(Pane(id:"a")),.leaf(Pane(id:"b"))),.leaf(Pane(id:"c")))
-        let bounds=Rect(0,0,1000,800)
-        let original=tree.frames(in:bounds)
-        let changed=tree.resizing(paneID:"b",axis:.vertical,by:32,in:bounds)
-        let after=changed.frames(in:bounds)
-        #expect(after["c"]==original["c"])
-        #expect(after["a"]!.height>original["a"]!.height)
-        #expect(after["b"]!.height<original["b"]!.height)
-        let divider=try #require(changed.dividers(in:bounds).last)
-        let dragged=changed.resizing(path:divider.path,fraction:2)
-        #expect(dragged.dividers(in:bounds).last?.fraction==0.8)
-        #expect(tree.resizing(paneID:"missing",axis:.horizontal,by:32,in:bounds)==tree)
-        #expect(tree.resizing(path:[],fraction:.nan)==tree)
-    }
-    @Test func notificationRangeUsesTheSameSelectionAndBatchesOnlySelectedRows() throws {
-        var inbox=NotificationInbox()
-        let ids=(0..<4).map { inbox.record(key:NoticeKey(rawValue:String($0)),kind:.finished,title:String($0)) }
-        var selection=RowSelection(); selection.replace(ids[0]); selection.toggleVisualRows()
-        selection.select(ids[2],gesture:.extend,visible:ids)
-        inbox.markRead(selection.ids)
-        #expect(inbox.unreadCount==1)
-        inbox.dismiss(selection.ids)
-        #expect(inbox.notices.map(\.id)==[ids[3]])
-        let registry=try CommandRegistry(definitions:CommandRegistry.catalog)
-        #expect(registry.resolve("n",scope:.normal) == .notifications)
-        #expect(registry.resolve("n",scope:.notifications) == .noticeDecline)
-        #expect(registry.resolve("y",scope:.notifications) == .noticeApprove)
-        #expect(registry.resolve("cmd+ctrl+left",scope:.normal) == .paneResizeLeft)
-    }
-    @Test func treeNavigationCollapsesThenMovesToParentAtEveryDepth() {
-        let root=ResourceNode(id:"root",title:"Root",content:.workspace)
-        let branch=ResourceNode(id:"folder",parentID:"root",title:"Folder",content:.directory(path:"/tmp"))
-        let leaf=ResourceNode(id:"leaf",parentID:"folder",title:"File",content:.note(body:"text"))
-        let rows=[(root,0),(branch,1),(leaf,2)]
-        #expect(TreeNavigation.action(forward:false,node:leaf,expanded:false,rows:rows) == .select("folder"))
-        #expect(TreeNavigation.action(forward:false,node:branch,expanded:true,rows:rows) == .collapse)
-        #expect(TreeNavigation.action(forward:false,node:branch,expanded:false,rows:rows) == .select("root"))
-        #expect(TreeNavigation.action(forward:true,node:branch,expanded:false,rows:rows) == .expand)
-        #expect(TreeNavigation.action(forward:true,node:branch,expanded:true,rows:rows) == .select("leaf"))
-        #expect(TreeNavigation.action(forward:false,node:root,expanded:false,rows:rows) == .none)
-    }
-    @Test func directoryDiscoveryRetainsFilesHiddenItemsAndBrokenLinks() async throws {
-        let fm=FileManager.default,root=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at:root,withIntermediateDirectories:true)
-        defer { try? fm.removeItem(at:root) }
-        try Data("text".utf8).write(to:root.appendingPathComponent("file.txt"))
-        try Data().write(to:root.appendingPathComponent(".hidden"))
-        try fm.createSymbolicLink(at:root.appendingPathComponent("missing"),withDestinationURL:root.appendingPathComponent("absent"))
-        let resource=ResourceNode(id:"downloads",title:"Downloads",content:.directory(path:root.path))
-        let children=try await LocalFilesProvider().children(of:resource)
-        #expect(children.count==3)
-        #expect(children.first(where:{$0.title==".hidden"})?.isHidden==true)
-        #expect(children.allSatisfy{$0.parentID==resource.id})
-        do {
-            _=try await LocalFilesProvider().children(of:ResourceNode(title:"Absent",content:.directory(path:root.appendingPathComponent("absent").path)))
-            Issue.record("A failed directory read must not report an empty directory")
-        } catch { }
+    @Test func treeFileOpensAsATabInAnEmptyResourcePane() {
+        let file = ResourceNode(id: "package", parentID: "folder", title: "Package.z",
+            content: .artifact(path: "/zen-v3/zen-starter/Package.z"))
+        let index = WorkspaceIndex(WorkspaceSnapshot(nodes: [file]))
+        let ids = [file.id]
+        var target = Pane(id: "pane-3")
+        #expect(ResourceDrop.canOpen(ids, in: target, index: index))
+        target.open(file.id)
+        #expect(target.activeTab?.resourceID == file.id)
+        target.open(file.id)
+        #expect(target.tabs.count == 1)
+        #expect(!ResourceDrop.canOpen(ids, in: Pane(content: .tree), index: index))
+        #expect(!ResourceDrop.canOpen([file.id, "missing"], in: target, index: index))
     }
 
+    @Test func contextClickUsesTheFullFolderRowWithoutTogglingIt() throws {
+        let root = ResourceNode(id: "root", title: "Root", content: .project(path: "/Root"))
+        let folder = ResourceNode(id: "folder", parentID: root.id, title: "Sources",
+                                  content: .directory(path: "/Root/Sources"))
+        let file = ResourceNode(id: "file", parentID: folder.id, title: "main.swift",
+                                content: .artifact(path: "/Root/Sources/main.swift"))
+        let snapshot = WorkspaceSnapshot(nodes: [root, folder, file])
+        for pane in [Pane(id: "tree", content: .tree), Pane(id: "scoped", resourceID: root.id)] {
+            for expanded in [false, true] {
+                var state = CanvasState()
+                state.sidebar = false
+                state.panes = .leaf(pane)
+                state.expanded = expanded ? [root.id, folder.id] : [root.id]
+                state.selectedID = file.id
+                var frame = WorkspaceLayout().draw(snapshot: snapshot, state: state,
+                    width: 540, height: 400, frames: [:])
+                let arrow = try #require(frame.hits.first { $0.action == .expand && $0.value == folder.id }).rect
+                let row = try #require(frame.hits.first { $0.action == .select && $0.value == folder.id }).rect
+                let y = arrow.y + arrow.height / 2
+                #expect(frame.hit(x: arrow.x + 6, y: y)?.action == .expand)
+                for x in [arrow.x + 6, arrow.x + 24, arrow.x + 52, row.x + 1, row.x + row.width - 1] {
+                    for py in [arrow.y + 0.5, y, arrow.y + arrow.height - 0.5] {
+                        let target = try #require(frame.resourceRow(x: x, y: py))
+                        #expect(target.value == folder.id)
+                        #expect(target.action == .select)
+                    }
+                }
+                frame.hits.append(HitRegion(row, .closePane, pane.id))
+                #expect(frame.resourceRow(x: arrow.x + 6, y: y) == nil)
+            }
+        }
+    }
+
+    @Test func aFolderDropTargetsTheFolderUnderThePointerOrTheOpenFolder() throws {
+        let folder = ResourceNode(id: "folder", title: "Folder", content: .directory(path: "/Folder"))
+        let nested = ResourceNode(
+            id: "nested", parentID: folder.id, title: "Nested", content: .directory(path: "/Folder/Nested"))
+        let group = ResourceNode(id: "group", parentID: folder.id, title: "Group", content: .folder)
+        let file = ResourceNode(
+            id: "file", parentID: folder.id, title: "File", content: .artifact(path: "/Folder/file.txt"))
+        let index = WorkspaceIndex(.init(nodes: [folder, nested, group, file]))
+
+        #expect(ResourceDrop.fileDestination(row: nested, scopedRoot: folder)?.id == nested.id)
+        #expect(ResourceDrop.fileDestination(row: file, scopedRoot: folder)?.id == folder.id)
+        #expect(ResourceDrop.fileDestination(row: group, scopedRoot: folder) == nil)
+        #expect(ResourceDrop.fileDestination(row: file, scopedRoot: nil) == nil)
+        #expect(ResourceDrop.canLinkFiles([file.id], to: group, index: index))
+        #expect(!ResourceDrop.canLinkFiles([file.id], to: folder, index: index))
+        let move = LocalFileDrop(source: .resources([file.id]), folderID: nested.id, copy: false)
+        #expect(try move.entries(in: index).first?.destination.path == "/Folder/Nested/file.txt")
+    }
+
+    @Test func folderMovesRejectCyclesRootsRemoteNodesAndOverlappingSources() throws {
+        let root = ResourceNode(id: "root", title: "Root", content: .project(path: "/Root"))
+        let parent = ResourceNode(id: "parent", parentID: root.id, title: "Parent",
+                                  content: .directory(path: "/Root/Parent"))
+        let folder = ResourceNode(id: "folder", parentID: parent.id, title: "Folder",
+                                  content: .directory(path: "/Root/Parent/Folder"))
+        let child = ResourceNode(id: "child", parentID: folder.id, title: "Child",
+                                 content: .directory(path: "/Root/Parent/Folder/Child"))
+        let alias = ResourceNode(id: "alias", title: "Other view", content: child.content)
+        let host = ResourceNode(id: "host", title: "Host", content: .machine(host: "remote"))
+        let remote = ResourceNode(id: "remote", parentID: host.id, title: "Remote", content: root.content)
+        let index = WorkspaceIndex(.init(nodes: [root, parent, folder, child, alias, host, remote]))
+        let drop = try #require(ResourceDrop.moveUp(folder, in: index))
+        #expect(try drop.entries(in: index).first?.destination.path == "/Root/Folder")
+        #expect(ResourceDrop.moveUp(parent, in: index) == nil)
+        for destination in [folder, parent, child, alias, remote] {
+            let invalid = LocalFileDrop(source: .resources([folder.id]), folderID: destination.id, copy: false)
+            #expect(throws: WorkspaceError.self) { try invalid.entries(in: index) }
+        }
+        for ids in [[alias.id], [remote.id], [folder.id, child.id]] {
+            let invalid = LocalFileDrop(source: .resources(ids), folderID: root.id, copy: false)
+            #expect(throws: WorkspaceError.self) { try invalid.entries(in: index) }
+        }
+        let copy = LocalFileDrop(source: .resources([folder.id]), folderID: root.id, copy: true)
+        #expect(throws: WorkspaceError.self) { try copy.entries(in: index) }
+    }
+
+    @Test func remoteFilePathsCannotFallThroughToLocalFileDrops() throws {
+        let machine = ResourceNode(id: "host", title: "SSH", content: .machine(host: "example"))
+        let remote = ResourceNode(id: "remote", parentID: machine.id, title: "Remote",
+            content: .artifact(path: "/remote/file.txt"))
+        let folder = ResourceNode(id: "folder", title: "Local", content: .directory(path: "/Folder"))
+        let index = WorkspaceIndex(.init(nodes: [machine, remote, folder]))
+        let drop = LocalFileDrop(source: .resources([remote.id]), folderID: folder.id, copy: false)
+        #expect(throws: WorkspaceError.self) { try drop.entries(in: index) }
+    }
+
+    @Test func folderReferencePreservesSourceAndAvoidsDuplicates() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("keep.txt")
+        try Data("keep".utf8).write(to: file)
+        let engine = try WorkspaceEngine()
+        let machine = try #require(await engine.snapshot().localMachine)
+        let source = try #require(
+            try await engine.send(
+                .create(
+                    parentID: machine.id, title: "Folder", content: .directory(path: folder.path))))
+        let workspace = try #require(
+            try await engine.send(.create(parentID: nil, title: "Project", content: .workspace)))
+        let link = try #require(
+            try await engine.send(.linkFolder(sourceID: source, workspaceID: workspace)))
+        #expect(link != source)
+        try await engine.discover(source)
+        let sourceChild = try #require(await engine.snapshot().children(of: source).first)
+        try await engine.discover(link)
+        #expect(await engine.snapshot().node(sourceChild.id)?.parentID == source)
+        #expect(await engine.snapshot().children(of: link).first?.id != sourceChild.id)
+        #expect(
+            try await engine.send(.linkFolder(sourceID: source, workspaceID: workspace)) == link)
+        let snapshot = await engine.snapshot()
+        #expect(snapshot.node(source)?.parentID == machine.id)
+        #expect(snapshot.node(link)?.content == .project(path: folder.path))
+        #expect(snapshot.children(of: workspace).count == 1)
+        #expect(ResourceDrop.canLinkFolder(source, to: workspace, in: snapshot))
+        #expect(!ResourceDrop.canMove(source, under: workspace, in: snapshot))
+        _ = try await engine.send(.undo)
+        #expect(await engine.snapshot().node(link) == nil)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "keep")
+        await engine.shutdown()
+    }
+
+    @Test func breadcrumbsStayClickableAndFitNarrowViews() throws {
+        let nodes = [
+            ResourceNode(id: "work", title: "My workspace", content: .workspace),
+            ResourceNode(
+                id: "mac", parentID: "work", title: "A long computer name",
+                content: .machine(host: .local)),
+            ResourceNode(
+                id: "folder", parentID: "mac", title: "Desktop",
+                content: .directory(path: "/Desktop")),
+            ResourceNode(
+                id: "project", parentID: "folder", title: "sting",
+                content: .project(path: "/Desktop/sting")),
+        ]
+        let items = WorkspaceBreadcrumbs.items(
+            selectedID: "project", index: WorkspaceIndex(WorkspaceSnapshot(nodes: nodes)))
+        #expect(items.map(\.id) == ["work", "mac", "folder", "project"])
+        for width in [70.0, 180.0, 800.0] {
+            var list = DisplayList(width: width, height: 30)
+            WorkspaceBreadcrumbs.draw(items, in: Rect(0, 0, width, 24), into: &list)
+            #expect(list.hits.last?.value == "project")
+            #expect(list.hits.allSatisfy { $0.rect.x >= 0 && $0.rect.x + $0.rect.width <= width })
+        }
+    }
+
+    @Test func folderViewsShowChildrenAndClosingSkipsDeletedBuffers() throws {
+        let folder = ResourceNode(
+            id: "folder", title: "Folder", content: .directory(path: "/Folder"))
+        let file = ResourceNode(
+            id: "file", parentID: folder.id, title: "file.txt",
+            content: .artifact(path: "/Folder/file.txt"))
+        let index = WorkspaceIndex(WorkspaceSnapshot(nodes: [folder, file]))
+        var state = CanvasState()
+        state.sidebar = false
+        state.panes = .leaf(Pane(id: "pane", resourceID: folder.id))
+        let list = WorkspaceLayout().draw(snapshot: .init(nodes: [folder, file]), state: state,
+            width: 400, height: 300, frames: [:])
+        #expect(
+            list.hits.contains {
+                $0.action == .select && $0.value == file.id
+            })
+        var pane = Pane(id: "pane", resourceID: folder.id)
+        pane.open("deleted")
+        pane.open(file.id)
+        pane.activateTab(try #require(pane.tabs.first { $0.resourceID == "deleted" }).id)
+        let removed = pane.removeUnavailableResources(in: index)
+        #expect(removed)
+        #expect(pane.resourceID == file.id)
+        pane.closeTab(try #require(pane.tabs.first { $0.resourceID == folder.id }).id)
+        #expect(pane.resourceID == file.id)
+        pane.closeTab(try #require(pane.activeTabID))
+        #expect(pane.tabs.isEmpty && pane.activeTabID == nil)
+    }
 }

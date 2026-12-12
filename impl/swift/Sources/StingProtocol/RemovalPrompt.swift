@@ -7,6 +7,16 @@ public struct RemovalPrompt: Sendable {
     public let itemTitle: String
     public let itemDetail: String
     public let consequence: String
+    public let resources: [ResourceNode]
+    public let rootIDs: [String]
+
+    package var reviewMessage: String {
+        let roots = Set(rootIDs)
+        let targets = resources.filter { roots.contains($0.id) }.map {
+            $0.content.diskPath ?? $0.title
+        }
+        return message + "\n\n" + targets.joined(separator: "\n")
+    }
 
     private static func plural(_ count: Int, one: String, many: String) -> String {
         count == 1 ? one : many
@@ -18,10 +28,12 @@ public struct RemovalPrompt: Sendable {
             return
         }
         let count = selection.selectedIDs.count
+        resources = selection.nodes
+        rootIDs = selection.roots.map(\.id)
         let selected = selection.nodes.filter { selection.selectedIDs.contains($0.id) }
         let messages = selected.allSatisfy { $0.content.kind == .message }
         let chats = selected.allSatisfy { $0.content.kind == .conversation }
-        let files = selection.roots.allSatisfy { $0.content.removalPath != nil }
+        let files = selection.roots.allSatisfy { $0.content.diskPath != nil }
         let total = selection.nodes.count
         if files {
             action = "Trash \(count) items"
@@ -62,9 +74,21 @@ public struct RemovalPrompt: Sendable {
     public init(node: ResourceNode, snapshot: WorkspaceSnapshot) {
         let ids = snapshot.descendants(of: node.id)
         let children = snapshot.nodes.filter { ids.contains($0.id) }
+        resources = [node] + children
+        rootIDs = [node.id]
+        if case .machine(let host) = node.content, !host.isLocal {
+            title = "Remove remote connection?"
+            action = "Remove from Sting"
+            itemTitle = node.title
+            itemDetail = host.rawValue
+            consequence =
+                "Stops work using this remote and removes its saved entry and items from Sting. Remote files and SSH configuration are kept. Undo restores the entry, without restarting work."
+            message = "Remove “\(node.title)” from Sting? " + consequence
+            return
+        }
         let kind = node.content.kind
         let chat = kind == .conversation, messageNode = kind == .message
-        let file = node.content.removalPath != nil
+        let file = node.content.diskPath != nil
         let total = children.count + 1
         if file {
             action = "Trash 1 item"
@@ -96,8 +120,8 @@ public struct RemovalPrompt: Sendable {
             let childKind = Self.plural(children.count, one: "item", many: "items")
             itemDetail = "\(children.count) \(childKind) inside"
         }
-        let stopsWork = node.status == .running || children.contains { $0.status == .running }
-        let keepsFiles = !file && children.contains { $0.content.removalPath != nil }
+        let stopsWork = resources.contains { $0.status == .running }
+        let keepsFiles = !file && children.contains { $0.content.diskPath != nil }
         var effect = file ? "Moves to macOS Trash." : "Removes this from the workspace."
         if stopsWork { effect += " Running work will stop." }
         if keepsFiles { effect += " Files on disk are kept." }
@@ -121,5 +145,46 @@ public struct RemovalPrompt: Sendable {
         if stopsWork { body += " Running work will stop." }
         if keepsFiles { body += " Files on disk will be kept." }
         message = body
+    }
+}
+
+extension ActionSpec {
+    var approvalTitle: String {
+        if let action = BuiltinAction.resolve(name) { return action.title + "?" }
+        return "Allow \(name)?"
+    }
+}
+
+/// Both review surfaces read the live request. The inbox only saves its short description.
+package struct ApprovalPrompt {
+    package let title: String
+    package let message: String
+    package let removal: RemovalPrompt?
+
+    package init(
+        spec: ActionSpec, call: ActionCall, operationID: String, snapshot: WorkspaceSnapshot
+    ) {
+        let risk = snapshot.nodes.first {
+            $0.actionCall?.id == call.id && $0.parentID == operationID
+        }?.actionRisk
+        let assessment = risk.map { "\($0.level.rawValue): \($0.reason)\n\n" } ?? ""
+        if spec.name == BuiltinAction.resourceRemove.rawValue,
+            let ids = call.arguments[ActionField.resourceIDs.rawValue]?.strings,
+            let plan = try? RemovalSelection(ids: ids, snapshot: snapshot)
+        {
+            let prompt = RemovalPrompt(selection: plan, snapshot: snapshot)
+            removal = prompt
+            title = prompt.title
+            message = assessment + prompt.reviewMessage
+            return
+        }
+        removal = nil
+        title = spec.approvalTitle
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let arguments = (try? encoder.encode(call.arguments)).map {
+            String(decoding: $0, as: UTF8.self)
+        }
+        message = assessment + spec.description + "\n\n" + (arguments ?? "Arguments unavailable")
     }
 }

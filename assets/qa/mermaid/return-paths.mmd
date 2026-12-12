@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Running: Move
+    Running --> Idle: Stop
+    Idle --> Jumping: Jump
+    Running --> Jumping: Jump
+    Jumping --> Idle: Land
+    Running --> Attacking: Attack
+    Attacking --> Idle: Finish
+    Idle --> Defeated: Health reaches zero
+    Running --> Defeated: Health reaches zero
+    Jumping --> Defeated: Health reaches zero
+    Attacking --> Defeated: Health reaches zero
+    Defeated --> [*]
