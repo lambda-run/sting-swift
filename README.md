@@ -1,21 +1,42 @@
-# Sting
+# Sting for Mac
 
-A macOS prototype with a custom Metal workspace renderer, an actor-owned runtime,
-and a floating command/chat surface. No third-party packages.
+**See your code, AI chat and terminal side by side.**
 
-## Run
+Why does search slow down at peak traffic? Open the query, ask your model about it and test the answer while the code stays in view. Then put the results chart beside your release notes, all in one native Mac workspace.
 
-Requires macOS 14+ and the Xcode/Swift toolchain.
+**[▶ Watch the workspace tour · 25s MP4](docs/media/workspace.mp4?raw=1)** · [Build for Mac](#build-for-mac) · [Explore the keyboard shortcuts](#keyboard-and-workspace-guide)
+
+[![Sting opens a search project, shows a SQL query beside an AI explanation, runs a benchmark in a split pane and displays the resulting latency chart.](docs/media/workspace.gif)](docs/media/workspace.mp4?raw=1)
+
+*Rendered with Sting’s Metal UI. Atlas Search is a fictional project with sample messages and benchmark data.*
+
+## Try it on your own project
+
+1. **Bring a folder into view.** Choose **Workspace → Import Files or Folder**. Open a file, press **⌘D** to split the workspace, and keep the source visible as you move through the project.
+2. **Ask about a file.** Select a file and press **Shift+I** to start a conversation about it. Type `@` to reference a second file or a note. With [local dictation](docs/VOICE.md) set up, hold **Control+Option** to speak a draft.
+3. **Check the answer.** Run a familiar Bash command in another pane. Sting shows whether your input will go to the shell or chat before you send it. Compare the output with your code, or open [an example chart](examples/plot.chart.json) to try the chart view.
+
+## Build for Mac
+
+Use macOS 14 or later, Xcode with Swift 6 and a persistent code-signing identity in Keychain. This repository builds a signed local preview of the app.
 
 ```sh
-make run
+git clone https://github.com/lambda-run/sting-swift.git
+cd sting-swift
+make release
+open dist/Sting.app
 ```
 
-Or open `dist/Sting.app` after `make build`. `make test` runs the protocol, runtime,
-provider, layout, routing and command-map tests. `make release` builds an optimized
-app. Development builds use a persistent code-signing identity from your Keychain so permissions survive rebuilds. They are not notarized for distribution. Set `STING_SIGN_IDENTITY` to select a certificate.
+For AI chat, open **Settings → Connections** with **⌥⌘,** and configure a provider. Sting supports OpenAI, Anthropic and OpenRouter, plus compatible custom endpoints. See [how model actions and approvals work](docs/ACTION_PROTOCOL.md).
 
-## Use
+## Explore Sting
+
+[Files and charts](docs/VIEWS_AND_FILES.md) · [Local dictation](docs/VOICE.md) · [Saved conversations](docs/CONVERSATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Developer tools](scripts/README.md)
+
+## Keyboard and workspace guide
+
+<details>
+<summary><strong>Navigation, editing, panes and connections</strong></summary>
 
 - Workspaces, machines, folders, processes, conversations, messages and files share
   the resource tree. Select with the mouse or `j/k`; use `h/l` to collapse or go to parent / expand or enter a child.
@@ -64,11 +85,27 @@ Model installation and the 30-second recording limit are documented in `docs/VOI
 
 The command palette includes View: Text / Markdown / Image / Hex / Chart. `examples/plot.chart.json` shows explicit chart data. Native project-folder access is requested when macOS denies a file operation; the grant is forwarded to the daemon. See `docs/VIEWS_AND_FILES.md`.
 
+</details>
+
+<details>
+<summary><strong>Build options, architecture and implementation limits</strong></summary>
+
+## Run
+
+Requires macOS 14+ and the Xcode/Swift toolchain.
+
+```sh
+make run
+```
+
+Or open `dist/Sting.app` after `make build`. `make test` runs the protocol, runtime,
+provider, layout, routing and command-map tests. `make release` builds an optimized
+app. Local builds use a persistent Keychain identity so permissions survive rebuilds. Distribution builds still need notarization. Set `STING_SIGN_IDENTITY` to select a certificate.
+
 ## Architecture
 
 Read `docs/ARCHITECTURE.md` for the three architecture passes and
-`docs/DEPENDENCIES.md` for dependency decisions. `docs/PRODUCT.md` extracts the
-technical intent from the provided WhatsApp export and accessible Granola notes.
+`docs/DEPENDENCIES.md` for dependency decisions. See [product goals](docs/PRODUCT.md) for the workflow behind those decisions.
 
 ```
 spec/                       portable contracts and examples
@@ -91,14 +128,8 @@ consume the display-list primitives without reimplementing resource ownership.
 
 ## Prototype limits
 
-The Markdown renderer covers basic headings, lists, code fences, quotes and wrapping;
-it is not a complete CommonMark engine. Charts render explicit line/bar/scatter data; inferred token charts were removed. Accessibility for GPU-drawn controls, richer chart interaction,
-pane rearrangement, terminal emulation, recursive remote inventory, VM execution, sandboxing, multiplayer,
-remain follow-on work. Local Parakeet dictation is implemented; see `docs/VOICE.md` for its limits. The first text renderer uses a bounded
+Markdown supports headings, lists, code fences, quotes and wrapping. Full CommonMark support is pending. Charts use explicit line, bar or scatter data. Work remains on GPU control accessibility, chart interaction, pane rearrangement, terminal emulation, recursive remote inventory, VM execution, sandboxing and multiplayer. Local Parakeet dictation is implemented; see `docs/VOICE.md` for its limits. The first text renderer uses a bounded
 CoreText texture cache; future batching/atlas work should be guided by measurements.
-
-The raw WhatsApp ZIP is private source material and is excluded from version control.
-
 
 To inspect the current layout without launching or modifying the workspace, run
 `zsh scripts/dev.sh preview workspace "/path/to/workspace.json" "$PWD/dist/previews"`. It exports actual Metal-rendered previews to `dist/previews` using the same native renderer.
@@ -117,3 +148,5 @@ requests. Escape exits range selection, then closes the window.
 
 Private research is kept in ignored `.private/`; model weights, builds and previews
 remain ignored under `.models/`, `.build/` and `dist/`.
+
+</details>
