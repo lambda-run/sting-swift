@@ -8,7 +8,7 @@ Why does search slow down at peak traffic? Open the query, ask your model about 
 
 [![Sting opens a search project, shows a SQL query beside an AI explanation, runs a benchmark in a split pane and displays the resulting latency chart.](docs/media/workspace.gif)](docs/media/workspace.mp4?raw=1)
 
-*Rendered with Sting’s Metal UI. Atlas Search is a fictional project with sample messages and benchmark data.*
+*This preview uses Sting’s current Mac renderer with a fictional project, messages and timings. The [newer workspace branch](https://github.com/lambda-run/sting-swift/tree/codex/sting-shared-ui) includes the chat toolbar shown here. The build on `main` uses an earlier layout.*
 
 ## Try it on your own project
 
